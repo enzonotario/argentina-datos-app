@@ -1,0 +1,6 @@
+export { useDesempleo } from '@/hooks/sociedad/useDesempleo'
+export { useActividad } from '@/hooks/sociedad/useActividad'
+export { useEmpleo } from '@/hooks/sociedad/useEmpleo'
+export { usePobreza, useLineaPobreza, useLineaIndigencia } from '@/hooks/sociedad/usePobreza'
+export { usePoblacion } from '@/hooks/sociedad/usePoblacion'
+export { useSalarios, useRipte, useSalarioReal } from '@/hooks/sociedad/useSalarios'

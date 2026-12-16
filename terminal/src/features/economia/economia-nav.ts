@@ -1,0 +1,15 @@
+export const ECONOMIA_NAV = [
+  { to: '/economia', label: 'Dashboard', exact: true },
+  { to: '/economia/inflacion', label: 'Inflación' },
+  { to: '/economia/tipo-de-cambio', label: 'Tipo de cambio' },
+  { to: '/economia/ahorro', label: 'Ahorro y tasas' },
+  { to: '/economia/letras', label: 'Letras' },
+  { to: '/economia/riesgo-pais', label: 'Riesgo país' },
+  { to: '/economia/reservas', label: 'Reservas' },
+  { to: '/economia/actividad-economica', label: 'Actividad' },
+  { to: '/economia/bonos', label: 'Bonos CER' },
+  { to: '/economia/bonos-usd', label: 'Bonos USD' },
+  { to: '/economia/ons', label: 'ONs' },
+  { to: '/economia/cedears', label: 'CEDEARs' },
+  { to: '/economia/monetario', label: 'Monetario' },
+] as const

@@ -1,0 +1,4 @@
+Source: https://infra.datos.gob.ar/georef/provincias.geojson (IGN / Georef AR)
+License: public data of the Argentine State (Georef).
+Note: geometry simplified (coordinate decimation); properties trimmed to id/nombre/iso_id.
+Official URL lacks CORS for SPA origins, hence this committed copy.

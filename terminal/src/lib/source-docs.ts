@@ -1,0 +1,151 @@
+/**
+ * Map raw data/API URLs to human documentation pages for source badges.
+ * Fetch endpoints stay raw in services; only badge/docs hrefs use this.
+ */
+
+const ARGENTINA_DATOS_DOCS = 'https://argentinadatos.com/docs/'
+const ARGENTINA_DATOS_OPS = 'https://argentinadatos.com/docs/operations/'
+const DOLARAPI_DOCS = 'https://dolarapi.com/docs/'
+const DOLARAPI_DOLARES_DOCS =
+  'https://dolarapi.com/docs/argentina/operations/get-dolares'
+const SERIES_API_DOCS = 'https://datosgobar.github.io/series-tiempo-ar-api/'
+const SERIES_EXPLORER = 'https://datos.gob.ar/series'
+const GEOREF_DOCS = 'https://datosgobar.github.io/georef-ar-api/'
+const BCRA_API_CATALOG =
+  'https://www.bcra.gob.ar/BCRAyVos/catalogo-de-APIs-Banco-Central.asp'
+
+/**
+ * OpenAPI get operationIds for ArgentinaDatos paths the terminal uses
+ * (plus close siblings). Templated segments use `:param` placeholders.
+ * Source: esjs-argentina-datos-api docs/public/openapi.json
+ */
+const ARGENTINA_DATOS_ROUTES: Array<{ match: RegExp; operationId: string }> = [
+  { match: /^\/v1\/cotizaciones\/dolares\/[^/]+\/[^/]+\/?$/, operationId: 'get-cotizaciones-dolares-casa-fecha' },
+  { match: /^\/v1\/cotizaciones\/dolares\/[^/]+\/?$/, operationId: 'get-cotizaciones-dolares-casa' },
+  { match: /^\/v1\/cotizaciones\/dolares\/?$/, operationId: 'get-cotizaciones-dolares' },
+  { match: /^\/v1\/cotizaciones\/[^/]+\/?$/, operationId: 'get-cotizaciones-moneda' },
+  { match: /^\/v1\/cotizaciones\/?$/, operationId: 'get-cotizaciones' },
+  { match: /^\/v1\/finanzas\/indices\/inflacionInteranual\/?$/, operationId: 'get-finanzas-indices-inflacion-interanual' },
+  { match: /^\/v1\/finanzas\/indices\/inflacion\/?$/, operationId: 'get-finanzas-indices-inflacion' },
+  { match: /^\/v1\/finanzas\/indices\/riesgo-pais\/actual\/?$/, operationId: 'get-finanzas-indices-riesgo-pais-actual' },
+  { match: /^\/v1\/finanzas\/indices\/riesgo-pais\/ultimo\/?$/, operationId: 'get-finanzas-indices-riesgo-pais-ultimo' },
+  { match: /^\/v1\/finanzas\/indices\/riesgo-pais\/?$/, operationId: 'get-finanzas-indices-riesgo-pais' },
+  { match: /^\/v1\/finanzas\/indices\/uva\/?$/, operationId: 'get-finanzas-indices-uva' },
+  { match: /^\/v1\/finanzas\/bonos-cer\/?$/, operationId: 'get-finanzas-bonos-cer' },
+  { match: /^\/v1\/finanzas\/creditos\/hipotecariosUva\/?$/, operationId: 'get-finanzas-creditos-hipotecarios-uva' },
+  { match: /^\/v1\/finanzas\/tasas\/plazoFijo\/?$/, operationId: 'get-finanzas-tasas-plazo-fijo' },
+  { match: /^\/v1\/finanzas\/tasas\/plazoFijoUsd\/?$/, operationId: 'get-finanzas-tasas-plazo-fijo-usd' },
+  { match: /^\/v1\/finanzas\/rendimientos\/[^/]+\/?$/, operationId: 'get-finanzas-rendimientos-entidad' },
+  { match: /^\/v1\/finanzas\/rendimientos\/?$/, operationId: 'get-finanzas-rendimientos' },
+  { match: /^\/v1\/finanzas\/cuentas-remuneradas-usd\/?$/, operationId: 'get-finanzas-cuentas-remuneradas-usd' },
+  { match: /^\/v1\/finanzas\/fci\/comparatasas\/?$/, operationId: 'get-finanzas-fci-comparatasas' },
+  { match: /^\/v1\/finanzas\/fci\/mercadoDinero\/[^/]+\/?$/, operationId: 'get-finanzas-fci-mercado-dinero-fecha' },
+  { match: /^\/v1\/finanzas\/fci\/fondos\/[^/]+\/historico\/?$/, operationId: 'get-finanzas-fci-fondos-nombre-historico' },
+  { match: /^\/v1\/finanzas\/fci\/fondos\/[^/]+\/?$/, operationId: 'get-finanzas-fci-fondos-nombre' },
+  { match: /^\/v1\/finanzas\/fci\/fondos\/?$/, operationId: 'get-finanzas-fci-fondos' },
+  { match: /^\/v1\/diputados\/diputados\/?$/, operationId: 'get-diputados-diputados' },
+  { match: /^\/v1\/diputados\/actas\/\d{4}\/?$/, operationId: 'get-diputados-actas-año' },
+  { match: /^\/v1\/diputados\/actas\/?$/, operationId: 'get-diputados-actas' },
+  { match: /^\/v1\/senado\/senadores\/?$/, operationId: 'get-senado-senadores' },
+  { match: /^\/v1\/senado\/bloques\/[^/]+\/?$/, operationId: 'get-senado-bloques-id' },
+  { match: /^\/v1\/senado\/bloques\/?$/, operationId: 'get-senado-bloques' },
+  { match: /^\/v1\/senado\/actas\/\d{4}\/?$/, operationId: 'get-senado-actas-año' },
+  { match: /^\/v1\/senado\/actas\/?$/, operationId: 'get-senado-actas' },
+  { match: /^\/v1\/presidentes\/?$/, operationId: 'get-presidentes' },
+  { match: /^\/v1\/eventos\/presidenciales\/?$/, operationId: 'get-eventos-presidenciales' },
+]
+
+function argentinaDatosDocsUrl(pathname: string): string {
+  const path = pathname.replace(/\/+$/, '') || pathname
+  for (const route of ARGENTINA_DATOS_ROUTES) {
+    if (route.match.test(path) || route.match.test(`${path}/`)) {
+      return `${ARGENTINA_DATOS_OPS}${encodeURIComponent(route.operationId)}`
+    }
+  }
+  return ARGENTINA_DATOS_DOCS
+}
+
+function firstSeriesId(searchParams: URLSearchParams): string | null {
+  const raw = searchParams.get('ids')
+  if (!raw) return null
+  const first = raw.split(',')[0]?.trim()
+  return first || null
+}
+
+function seriesDocsUrl(url: URL): string {
+  const id = firstSeriesId(url.searchParams)
+  if (id) {
+    return `${SERIES_EXPLORER}?ids=${encodeURIComponent(id)}`
+  }
+  return SERIES_API_DOCS
+}
+
+function dolarApiDocsUrl(pathname: string): string {
+  const path = pathname.replace(/\/+$/, '')
+  if (
+    path === '/v1/dolares' ||
+    /^\/v1\/dolares\/[^/]+$/.test(path)
+  ) {
+    return DOLARAPI_DOLARES_DOCS
+  }
+  return DOLARAPI_DOCS
+}
+
+/**
+ * Convert a source/API URL to the best human documentation page.
+ * Unknown or non-API URLs are returned unchanged (INDEC, homepages, etc.).
+ */
+export function toDocsUrl(url: string): string {
+  const trimmed = url.trim()
+  if (!trimmed) return trimmed
+
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    return trimmed
+  }
+
+  const host = parsed.hostname.toLowerCase()
+  const path = parsed.pathname
+
+  if (host === 'api.argentinadatos.com') {
+    return argentinaDatosDocsUrl(path)
+  }
+
+  if (host === 'dolarapi.com' || host === 'www.dolarapi.com') {
+    return dolarApiDocsUrl(path)
+  }
+
+  if (
+    (host === 'apis.datos.gob.ar' || host === 'infra.datos.gob.ar') &&
+    path.includes('/georef')
+  ) {
+    return GEOREF_DOCS
+  }
+
+  if (
+    host === 'apis.datos.gob.ar' &&
+    (path.includes('/series/') || path.endsWith('/series') || path.includes('/series/api'))
+  ) {
+    return seriesDocsUrl(parsed)
+  }
+
+  if (host === 'api.bcra.gob.ar') {
+    return BCRA_API_CATALOG
+  }
+
+  if (host === 'api.comparadolar.ar' || host === 'comparadolar.ar') {
+    return 'https://comparadolar.ar/docs/'
+  }
+
+  if (host === 'api.comparapix.ar' || host === 'comparapix.ar') {
+    return 'https://comparapix.ar'
+  }
+
+  if (host === 'data912.com' || host === 'www.data912.com') {
+    return 'https://data912.com/docs'
+  }
+
+  return trimmed
+}

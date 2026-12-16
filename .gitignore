@@ -5,3 +5,7 @@ node_modules/
 yarn-error.log
 .idea
 .env
+
+# Terminal app
+terminal/node_modules
+terminal/dist

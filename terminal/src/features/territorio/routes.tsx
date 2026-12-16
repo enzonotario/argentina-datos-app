@@ -1,0 +1,22 @@
+import { createRoute, lazyRouteComponent, type AnyRoute } from '@tanstack/react-router'
+
+/** Routes owned by the Territorio feature. Register every /territorio route here. */
+export function createTerritorioRoutes(parent: AnyRoute) {
+  const index = createRoute({
+    getParentRoute: () => parent,
+    path: '/territorio',
+    component: lazyRouteComponent(
+      () => import('@/features/territorio/TerritorioDashboardPage'),
+      'TerritorioDashboardPage',
+    ),
+  })
+  const provincias = createRoute({
+    getParentRoute: () => parent,
+    path: '/territorio/provincias',
+    component: lazyRouteComponent(
+      () => import('@/features/territorio/ProvinciasPage'),
+      'ProvinciasPage',
+    ),
+  })
+  return [index, provincias]
+}
