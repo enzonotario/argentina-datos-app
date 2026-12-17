@@ -4,8 +4,8 @@
  * - `dist/og/<route>.png`: a 1200×630 Open Graph image rendered with Takumi.
  *
  * Routes come from the search index (pages from the nav + one page per
- * dataset), so new pages/datasets are picked up automatically. Data is still
- * fetched client-side from the live API; only the document shell is static.
+ * dataset). OG tiles reuse app services via Vite `ssrLoadModule` (memoized,
+ * soft-fail). If every tile fails, the image falls back to the text-only layout.
  *
  * `SITE_URL` (env) sets the absolute origin used in og:image / og:url.
  */
@@ -49,6 +49,11 @@ function routeSlug(route) {
   return route === '/' ? 'index' : route.replace(/^\//, '')
 }
 
+function sectionAccent(route) {
+  const top = route.split('/')[1] ?? ''
+  return SECTION_ACCENT[top] ?? SECTION_ACCENT['']
+}
+
 function renderShell(template, route, { title, description }) {
   const fullTitle = title ? `${title} · ${SITE_NAME}` : SITE_NAME
   const pageUrl = `${SITE_URL}${route === '/' ? '/' : route}`
@@ -80,33 +85,6 @@ function renderShell(template, route, { title, description }) {
     .replace('</head>', `    ${meta}\n  </head>`)
 }
 
-function ogMarkup(route, { title, section, description }) {
-  const top = route.split('/')[1] ?? ''
-  const accent = SECTION_ACCENT[top] ?? SECTION_ACCENT['']
-  const heading = title || 'Datos públicos de Argentina'
-  const kicker = title ? section : 'Economía · Mercados · Gobierno · Sociedad · Territorio'
-  const host = SITE_URL.replace(/^https?:\/\//, '')
-  const headingSize = heading.length > 42 ? 58 : heading.length > 24 ? 72 : 88
-
-  return `
-<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:64px 72px;background:#0b0f14;color:#e6edf3;font-family:'IBM Plex Sans';border-left:12px solid ${accent}">
-  <div style="display:flex;align-items:center;gap:16px;font-family:'IBM Plex Mono';font-size:26px;letter-spacing:4px;text-transform:uppercase;color:#8b98a5">
-    <div style="width:16px;height:16px;border-radius:9999px;background:${accent}"></div>
-    <span style="color:#e6edf3;font-weight:600">ArgentinaDatos</span>
-    <span style="color:${accent};font-weight:600">Terminal</span>
-  </div>
-  <div style="display:flex;flex-direction:column;gap:20px">
-    <div style="font-family:'IBM Plex Mono';font-size:28px;letter-spacing:3px;text-transform:uppercase;color:${accent}">${escapeHtml(kicker)}</div>
-    <div style="font-size:${headingSize}px;font-weight:600;line-height:1.05;color:#f8fafc">${escapeHtml(heading)}</div>
-    <div style="font-size:28px;line-height:1.35;color:#9aa7b4;max-width:1000px;line-clamp:2">${escapeHtml(description)}</div>
-  </div>
-  <div style="display:flex;justify-content:space-between;align-items:center;font-family:'IBM Plex Mono';font-size:24px;color:#8b98a5;border-top:1px solid #1f2933;padding-top:24px">
-    <span>${escapeHtml(host)}</span>
-    <span>Datos abiertos · API ArgentinaDatos</span>
-  </div>
-</div>`
-}
-
 async function loadFonts() {
   const file = (pkg, name) =>
     readFile(path.join(rootDir, 'node_modules/@fontsource', pkg, 'files', name))
@@ -124,63 +102,100 @@ async function loadFonts() {
   ]
 }
 
-async function loadRoutes() {
-  const server = await createServer({
+async function createSsrServer() {
+  return createServer({
     root: rootDir,
     configFile: path.join(rootDir, 'vite.config.ts'),
     server: { middlewareMode: true, hmr: false, watch: null },
     appType: 'custom',
     logLevel: 'error',
   })
-  try {
-    const { SEARCH_INDEX } = await server.ssrLoadModule(
-      '/src/features/search/search-index.ts',
-    )
-    const routes = new Map()
-    for (const entry of SEARCH_INDEX) {
-      if (entry.kind !== 'page' && entry.kind !== 'dataset') continue
-      if (routes.has(entry.path)) continue
-      const description =
-        entry.kind === 'dataset'
-          ? (entry.keywords.at(-1) ?? DEFAULT_DESCRIPTION)
-          : `${entry.title} · ${entry.section}. ${DEFAULT_DESCRIPTION}`
-      routes.set(entry.path, {
-        title: entry.path === '/' ? '' : entry.title,
-        section: entry.section,
-        description: entry.path === '/' ? DEFAULT_DESCRIPTION : description,
-      })
-    }
-    if (!routes.has('/')) {
-      routes.set('/', { title: '', section: '', description: DEFAULT_DESCRIPTION })
-    }
-    return routes
-  } finally {
-    await server.close()
+}
+
+async function loadRoutes(server) {
+  const { SEARCH_INDEX } = await server.ssrLoadModule('/src/features/search/search-index.ts')
+  const routes = new Map()
+  for (const entry of SEARCH_INDEX) {
+    if (entry.kind !== 'page' && entry.kind !== 'dataset') continue
+    if (routes.has(entry.path)) continue
+    const description =
+      entry.kind === 'dataset'
+        ? (entry.keywords.at(-1) ?? DEFAULT_DESCRIPTION)
+        : `${entry.title} · ${entry.section}. ${DEFAULT_DESCRIPTION}`
+    routes.set(entry.path, {
+      title: entry.path === '/' ? '' : entry.title,
+      section: entry.section,
+      description: entry.path === '/' ? DEFAULT_DESCRIPTION : description,
+    })
   }
+  if (!routes.has('/')) {
+    routes.set('/', { title: '', section: '', description: DEFAULT_DESCRIPTION })
+  }
+  return routes
 }
 
+const startedAt = Date.now()
 const template = await readFile(path.join(distDir, 'index.html'), 'utf8')
-const [routes, fonts] = await Promise.all([loadRoutes(), loadFonts()])
+const fonts = await loadFonts()
 
-for (const [route, meta] of routes) {
-  const htmlTarget =
-    route === '/'
-      ? path.join(distDir, 'index.html')
-      : // `<route>.html` (not `<route>/index.html`) so `/route` is served
-        // without a trailing-slash redirect.
-        path.join(distDir, `${route.replace(/^\//, '')}.html`)
-  await mkdir(path.dirname(htmlTarget), { recursive: true })
-  await writeFile(htmlTarget, renderShell(template, route, meta))
+const server = await createSsrServer()
+try {
+  const {
+    formatOgBuildDate,
+    renderOgMarkup,
+    resolveTilesForRoute,
+    warmSharedOgData,
+  } = await server.ssrLoadModule('/src/features/og/index.ts')
 
-  const png = await render(ogMarkup(route, meta), {
-    width: OG_WIDTH,
-    height: OG_HEIGHT,
-    format: 'png',
-    fonts,
-  })
-  const ogTarget = path.join(distDir, 'og', `${routeSlug(route)}.png`)
-  await mkdir(path.dirname(ogTarget), { recursive: true })
-  await writeFile(ogTarget, png)
+  const routes = await loadRoutes(server)
+  const buildDateLabel = formatOgBuildDate()
+
+  console.log(`prerender: warming shared OG data…`)
+  await warmSharedOgData()
+
+  let withTiles = 0
+  let textOnly = 0
+
+  for (const [route, meta] of routes) {
+    const htmlTarget =
+      route === '/'
+        ? path.join(distDir, 'index.html')
+        : // `<route>.html` (not `<route>/index.html`) so `/route` is served
+          // without a trailing-slash redirect.
+          path.join(distDir, `${route.replace(/^\//, '')}.html`)
+    await mkdir(path.dirname(htmlTarget), { recursive: true })
+    await writeFile(htmlTarget, renderShell(template, route, meta))
+
+    let tiles = []
+    try {
+      tiles = await resolveTilesForRoute(route)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      console.warn(`[og] route ${route}: ${message}`)
+    }
+    if (tiles.length > 0) withTiles += 1
+    else textOnly += 1
+
+    const markup = renderOgMarkup(meta, tiles, {
+      siteUrl: SITE_URL,
+      accent: sectionAccent(route),
+      buildDateLabel,
+    })
+    const png = await render(markup, {
+      width: OG_WIDTH,
+      height: OG_HEIGHT,
+      format: 'png',
+      fonts,
+    })
+    const ogTarget = path.join(distDir, 'og', `${routeSlug(route)}.png`)
+    await mkdir(path.dirname(ogTarget), { recursive: true })
+    await writeFile(ogTarget, png)
+  }
+
+  const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1)
+  console.log(
+    `prerender: wrote ${routes.size} route shells and OG images (${withTiles} with tiles, ${textOnly} text-only) in ${elapsedSec}s`,
+  )
+} finally {
+  await server.close()
 }
-
-console.log(`prerender: wrote ${routes.size} route shells and OG images`)
