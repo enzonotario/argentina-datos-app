@@ -64,7 +64,11 @@ function barsSvg(tile: OgBarsTile, width: number, height: number): string {
   if (!items.length) return ''
   const max = Math.max(...items.map((i) => Math.abs(i.value)), 1)
   const rowH = height / items.length
-  const labelW = 96
+  // ~8.6px per mono char at 14px; cap so bars keep at least half the width.
+  const labelW = Math.min(
+    Math.round(width * 0.45),
+    Math.max(64, Math.max(...items.map((i) => i.label.length)) * 8.6 + 12),
+  )
   const noteW = Math.max(
     56,
     Math.max(...items.map((i) => (i.note ?? '').length)) * 9 + 12,
@@ -74,7 +78,13 @@ function barsSvg(tile: OgBarsTile, width: number, height: number): string {
   items.forEach((item, i) => {
     const y = i * rowH
     const barW = Math.max(2, (Math.abs(item.value) / max) * barMax)
-    const fill = item.highlight ? '#60a5fa' : item.value < 0 ? NEGATIVE : '#3b82f6'
+    const fill = item.tied
+      ? '#f59e0b'
+      : item.highlight
+        ? '#60a5fa'
+        : item.value < 0
+          ? NEGATIVE
+          : '#3b82f6'
     parts.push(
       `<text x="0" y="${y + rowH * 0.62}" fill="${MUTED}" font-size="14" font-family="IBM Plex Mono">${escapeHtml(item.label)}</text>`,
       `<rect x="${labelW}" y="${y + rowH * 0.22}" width="${barW.toFixed(1)}" height="${(rowH * 0.5).toFixed(1)}" fill="${fill}" rx="2"/>`,
@@ -199,6 +209,11 @@ function renderKpi(tile: OgKpiTile, box: TileBox, tint: string, index: number): 
       <span style="font-family:'IBM Plex Sans';font-size:44px;font-weight:600;color:${FG};font-variant-numeric:tabular-nums;line-height:1">${escapeHtml(tile.valueText)}</span>${unit}
     </div>
     ${changeBadge(tile)}
+    ${
+      tile.caption
+        ? `<div style="margin-top:auto;font-family:'IBM Plex Mono';font-size:17px;line-height:1.35;color:${FG};line-clamp:2">${escapeHtml(tile.caption)}</div>`
+        : ''
+    }
   `,
     box,
     tint,

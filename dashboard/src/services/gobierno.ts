@@ -16,7 +16,8 @@ import type {
 const PeriodoSchema = z
   .object({
     inicio: z.string(),
-    fin: z.string(),
+    // `periodoReal.fin` is null while the senator is still in office.
+    fin: z.string().nullable(),
   })
   .passthrough()
 

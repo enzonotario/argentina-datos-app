@@ -39,12 +39,8 @@ export const OG_SPECS: Record<string, readonly OgTileSpec[]> = {
     { kind: 'kpi', metric: 'letras-best-tem' },
     { kind: 'kpi', metric: 'letras-median-tem' },
   ],
-  '/economia/riesgo-pais': [
-    { kind: 'sparkline', metric: 'riesgo-pais', points: 90 },
-  ],
-  '/economia/reservas': [
-    { kind: 'sparkline', metric: 'reservas', points: 90 },
-  ],
+  '/economia/riesgo-pais': [{ kind: 'sparkline', metric: 'riesgo-pais', points: 90 }],
+  '/economia/reservas': [{ kind: 'sparkline', metric: 'reservas', points: 90 }],
   '/economia/actividad-economica': [
     { kind: 'sparkline', metric: 'emae-yoy', points: 36 },
     { kind: 'sparkline', metric: 'emae-nivel', points: 36 },
@@ -87,9 +83,7 @@ export const OG_SPECS: Record<string, readonly OgTileSpec[]> = {
     { kind: 'bars', metric: 'bloques-senadores' },
     { kind: 'kpi', metric: 'senadores-total' },
   ],
-  '/gobierno/presupuesto': [
-    { kind: 'sparkline', metric: 'fiscal-primario', points: 36 },
-  ],
+  '/gobierno/presupuesto': [{ kind: 'sparkline', metric: 'fiscal-primario', points: 36 }],
   '/gobierno/ingresos-gastos': [
     { kind: 'sparkline', metric: 'fiscal-primario', points: 24 },
   ],
@@ -99,22 +93,12 @@ export const OG_SPECS: Record<string, readonly OgTileSpec[]> = {
     { kind: 'sparkline', metric: 'pobreza', points: 24 },
     { kind: 'sparkline', metric: 'poblacion', points: 24 },
   ],
-  '/sociedad/empleo': [
-    { kind: 'sparkline', metric: 'desempleo', points: 36 },
-  ],
-  '/sociedad/pobreza': [
-    { kind: 'sparkline', metric: 'pobreza', points: 36 },
-  ],
-  '/sociedad/poblacion': [
-    { kind: 'sparkline', metric: 'poblacion', points: 36 },
-  ],
+  '/sociedad/empleo': [{ kind: 'sparkline', metric: 'desempleo', points: 36 }],
+  '/sociedad/pobreza': [{ kind: 'sparkline', metric: 'pobreza', points: 36 }],
+  '/sociedad/poblacion': [{ kind: 'sparkline', metric: 'poblacion', points: 36 }],
 
-  '/territorio': [
-    { kind: 'bars', metric: 'provincias-top' },
-  ],
-  '/territorio/provincias': [
-    { kind: 'bars', metric: 'provincias-top' },
-  ],
+  '/territorio': [{ kind: 'bars', metric: 'provincias-top' }],
+  '/territorio/provincias': [{ kind: 'bars', metric: 'provincias-top' }],
 
   '/datos': [{ kind: 'bars', metric: 'datasets-count' }],
 }

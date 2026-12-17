@@ -73,7 +73,8 @@ import {
   filterActiveDiputados,
   filterActiveSenadores,
   latestPoint,
-  majorityBloque,
+  joinBloqueNames,
+  topBloques,
 } from '@/services/gobierno'
 import {
   fetchDesempleo,
@@ -83,6 +84,7 @@ import {
 } from '@/services/sociedad'
 import { buildRanking, fetchProvinciasConPoblacion } from '@/services/territorio'
 import type { DolarCasa } from '@/types/economia'
+import type { BloqueCount } from '@/types/gobierno'
 
 const SPARK_DEFAULT = 60
 const ACCENT_SPARK = '#60a5fa'
@@ -138,7 +140,9 @@ async function resolveDolarKpi(casa: DolarCasa, label: string): Promise<OgTile |
     label,
     valueText: formatNumber(last.venta),
     changeText:
-      change == null ? undefined : formatChange(change, { asPercent: true, asRatio: false }),
+      change == null
+        ? undefined
+        : formatChange(change, { asPercent: true, asRatio: false }),
     changeTone: toneFromChange(change),
     source: 'ArgentinaDatos / DolarApi',
   }
@@ -167,7 +171,9 @@ async function resolveDolarSpark(
     label,
     valueText: formatNumber(last.venta),
     changeText:
-      change == null ? undefined : formatChange(change, { asPercent: true, asRatio: false }),
+      change == null
+        ? undefined
+        : formatChange(change, { asPercent: true, asRatio: false }),
     changeTone: toneFromChange(change),
     points,
     stroke: ACCENT_SPARK,
@@ -175,9 +181,7 @@ async function resolveDolarSpark(
   }
 }
 
-async function resolveDolarVsOficial(
-  kind: 'bars' | 'dumbbell',
-): Promise<OgTile | null> {
+async function resolveDolarVsOficial(kind: 'bars' | 'dumbbell'): Promise<OgTile | null> {
   const live = await memoFetch('dolares-actual', () => fetchDolaresActual())
   if (!live?.length) return null
   const rows = toDolarSpreadRows(live).filter((r) =>
@@ -224,7 +228,10 @@ async function resolveDolarVsOficial(
   }
 }
 
-async function resolveRiesgo(kind: 'kpi' | 'sparkline', n: number): Promise<OgTile | null> {
+async function resolveRiesgo(
+  kind: 'kpi' | 'sparkline',
+  n: number,
+): Promise<OgTile | null> {
   const [actual, history] = await Promise.all([
     memoFetch('riesgo-actual', () => fetchRiesgoPaisActual()),
     memoFetch('riesgo-history', () => fetchRiesgoPais()),
@@ -324,7 +331,10 @@ async function resolveInflacion(
   }
 }
 
-async function resolveReservas(kind: 'kpi' | 'sparkline', n: number): Promise<OgTile | null> {
+async function resolveReservas(
+  kind: 'kpi' | 'sparkline',
+  n: number,
+): Promise<OgTile | null> {
   const series = await memoFetch('reservas-1y', () =>
     fetchBcraMonetariaRecent(RESERVAS_VARIABLE_ID, 1),
   )
@@ -408,7 +418,8 @@ async function resolveEmae(
   const series = await memoFetch('emae', () => fetchEmae())
   if (!series) return null
   const pts = series.filter(
-    (p): p is { date: string; value: number } => p.value != null && Number.isFinite(p.value),
+    (p): p is { date: string; value: number } =>
+      p.value != null && Number.isFinite(p.value),
   )
   if (!pts.length) return null
   const last = pts[pts.length - 1]!
@@ -484,9 +495,7 @@ async function resolveAhorro(
   }
 }
 
-async function resolveLetras(
-  which: 'best' | 'median' | 'bars',
-): Promise<OgTile | null> {
+async function resolveLetras(which: 'best' | 'median' | 'bars'): Promise<OgTile | null> {
   const raw = await memoFetch('letras', () => fetchLetras())
   if (!raw) return null
   const rows = toLetraRows(raw)
@@ -692,11 +701,13 @@ async function resolveMonetario(
   if (!series?.length) return null
   const last = series[series.length - 1]!
   const vals = series.map((p) => p.valor)
-  const ch = seriesChange(vals, key === 'baseMonetaria' || key === 'uva' ? 'pct' : 'delta')
+  const ch = seriesChange(
+    vals,
+    key === 'baseMonetaria' || key === 'uva' ? 'pct' : 'delta',
+  )
   const valueText =
     key === 'baseMonetaria' ? formatMillionScale(last.valor) : formatNumber(last.valor)
-  const unit =
-    key === 'baseMonetaria' ? 'ARS' : key === 'uva' ? 'ARS' : meta.unit
+  const unit = key === 'baseMonetaria' ? 'ARS' : key === 'uva' ? 'ARS' : meta.unit
 
   if (kind === 'kpi') {
     return {
@@ -731,65 +742,73 @@ async function resolveCongreso(
   chamber: 'diputados' | 'senadores',
   kind: 'kpi' | 'bars',
 ): Promise<OgTile | null> {
+  let seats: number
+  let bloques: BloqueCount[]
   if (chamber === 'diputados') {
     const raw = await memoFetch('diputados', () => fetchDiputados())
     if (!raw) return null
     const active = filterActiveDiputados(raw)
-    const bloques = composeBloquesFromMembers(active)
-    if (kind === 'kpi') {
-      const maj = majorityBloque(bloques)
-      return {
-        kind: 'kpi',
-        label: 'Diputados',
-        valueText: formatNumber(active.length, { maximumFractionDigits: 0 }),
-        unit: 'bancas',
-        source: maj?.nombre,
-      }
-    }
+    seats = active.length
+    bloques = composeBloquesFromMembers(active)
+  } else {
+    const [senadores, senBloques] = await Promise.all([
+      memoFetch('senadores', () => fetchSenadores()),
+      memoFetch('senado-bloques', () => fetchSenadoBloques()),
+    ])
+    if (!senadores) return null
+    const active = filterActiveSenadores(senadores)
+    bloques = senBloques
+      ? composeBloquesFromSenado(senBloques)
+      : composeBloquesFromMembers(active)
+    // Match the dashboard: official bloques define the chamber total.
+    seats = senBloques ? bloques.reduce((sum, b) => sum + b.cantidad, 0) : active.length
+  }
+
+  const chamberLabel = chamber === 'diputados' ? 'Diputados' : 'Senado'
+  const top = topBloques(bloques)
+  const tied = top.length > 1
+  const topSeats = top[0]?.cantidad
+
+  if (kind === 'kpi') {
+    const caption =
+      top.length === 0
+        ? undefined
+        : tied
+          ? `Empate (${top.length}) en primer lugar: ${joinBloqueNames(top)} · ${topSeats} bancas c/u`
+          : `Mayor bloque: ${top[0]!.nombre} · ${topSeats} bancas`
     return {
-      kind: 'bars',
-      label: 'Bloques · Diputados',
-      items: bloques.slice(0, 5).map((b) => ({
-        label: b.nombre.length > 18 ? `${b.nombre.slice(0, 16)}…` : b.nombre,
-        value: b.cantidad,
-        note: String(b.cantidad),
-      })),
+      kind: 'kpi',
+      label: chamberLabel,
+      valueText: formatNumber(seats, { maximumFractionDigits: 0 }),
+      unit: 'bancas',
+      caption,
       source: 'ArgentinaDatos',
     }
   }
 
-  const [senadores, senBloques] = await Promise.all([
-    memoFetch('senadores', () => fetchSenadores()),
-    memoFetch('senado-bloques', () => fetchSenadoBloques()),
-  ])
-  if (!senadores) return null
-  const active = filterActiveSenadores(senadores)
-  const bloques = senBloques
-    ? composeBloquesFromSenado(senBloques)
-    : composeBloquesFromMembers(active)
-  if (kind === 'kpi') {
-    const maj = majorityBloque(bloques)
-    return {
-      kind: 'kpi',
-      label: 'Senadores',
-      valueText: formatNumber(active.length, { maximumFractionDigits: 0 }),
-      unit: 'bancas',
-      source: maj?.nombre,
-    }
-  }
+  const tiedNames = new Set(top.map((b) => b.nombre))
+  // Always include every bloque tied for first, even past the usual cutoff.
+  const shown = bloques.slice(0, Math.min(6, Math.max(5, top.length)))
   return {
     kind: 'bars',
-    label: 'Bloques · Senado',
-    items: bloques.slice(0, 5).map((b) => ({
+    label: tied
+      ? `Bloques · ${chamberLabel} · empate (${top.length})`
+      : `Bloques · ${chamberLabel}`,
+    items: shown.map((b) => ({
       label: b.nombre.length > 18 ? `${b.nombre.slice(0, 16)}…` : b.nombre,
       value: b.cantidad,
-      note: String(b.cantidad),
+      note:
+        tied && tiedNames.has(b.nombre) ? `${b.cantidad} · empate` : String(b.cantidad),
+      tied: tied && tiedNames.has(b.nombre),
     })),
     source: 'ArgentinaDatos',
   }
 }
 
-async function resolveFiscal(kind: 'kpi' | 'sparkline', n: number): Promise<OgTile | null> {
+async function resolveFiscal(
+  kind: 'kpi' | 'sparkline',
+  n: number,
+): Promise<OgTile | null> {
   const data = await memoFetch('resultado-fiscal', () => fetchResultadoFiscal())
   if (!data?.primario?.points?.length) return null
   const points = data.primario.points
@@ -850,9 +869,7 @@ async function resolveSociedad(
         : 'Población'
   const unit = which === 'poblacion' ? undefined : '%'
   const valueText =
-    which === 'poblacion'
-      ? formatCompact(kpi.value)
-      : formatNumber(kpi.value)
+    which === 'poblacion' ? formatCompact(kpi.value) : formatNumber(kpi.value)
   const changeText =
     kpi.change == null
       ? undefined
@@ -893,13 +910,16 @@ async function resolveSociedad(
     changeText,
     changeTone: tone,
     points,
-    stroke: which === 'pobreza' ? '#fbbf24' : which === 'desempleo' ? '#fb7185' : '#67e8f9',
+    stroke:
+      which === 'pobreza' ? '#fbbf24' : which === 'desempleo' ? '#fb7185' : '#67e8f9',
     source: 'datos.gob.ar',
   }
 }
 
 async function resolveProvincias(kind: 'kpi' | 'bars'): Promise<OgTile | null> {
-  const rows = await memoFetch('provincias-poblacion', () => fetchProvinciasConPoblacion())
+  const rows = await memoFetch('provincias-poblacion', () =>
+    fetchProvinciasConPoblacion(),
+  )
   if (!rows) return null
   const ranking = buildRanking(rows).filter((r) => r.poblacion != null)
   if (!ranking.length) return null
@@ -1015,9 +1035,17 @@ async function resolveMetric(
       case 'cedear-top':
         return resolveQuoteMovers('cedears', kind === 'bars' ? 'bars' : 'kpi')
       case 'badlar':
-        return resolveMonetario('badlar', kind === 'sparkline' ? 'sparkline' : 'kpi', points)
+        return resolveMonetario(
+          'badlar',
+          kind === 'sparkline' ? 'sparkline' : 'kpi',
+          points,
+        )
       case 'tamar':
-        return resolveMonetario('tamar', kind === 'sparkline' ? 'sparkline' : 'kpi', points)
+        return resolveMonetario(
+          'tamar',
+          kind === 'sparkline' ? 'sparkline' : 'kpi',
+          points,
+        )
       case 'uva':
         return resolveMonetario('uva', kind === 'sparkline' ? 'sparkline' : 'kpi', points)
       case 'base-monetaria':
@@ -1078,7 +1106,10 @@ function datasetNumericSeries(rows: DatasetRow[], chartKeys?: string[]): OgSpark
       .find((k) => k !== 'fecha' && rows.some((r) => typeof r[k] === 'number'))
     if (!numericKey) return []
     return rows
-      .filter((r) => typeof r[numericKey] === 'number' && Number.isFinite(r[numericKey] as number))
+      .filter(
+        (r) =>
+          typeof r[numericKey] === 'number' && Number.isFinite(r[numericKey] as number),
+      )
       .map((r) => ({ date: String(r.fecha), value: r[numericKey] as number }))
   }
   return rows
@@ -1128,7 +1159,11 @@ export async function resolveTilesForRoute(route: string): Promise<OgTile[]> {
 
   const settled = await Promise.all(
     specs.map((spec) =>
-      resolveMetric(spec.metric, spec.kind, 'points' in spec ? spec.points : SPARK_DEFAULT),
+      resolveMetric(
+        spec.metric,
+        spec.kind,
+        'points' in spec ? spec.points : SPARK_DEFAULT,
+      ),
     ),
   )
   return settled.filter((t): t is OgTile => t != null).slice(0, 4)

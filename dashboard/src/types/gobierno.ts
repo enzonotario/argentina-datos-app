@@ -2,7 +2,7 @@
 
 export interface Periodo {
   inicio: string
-  fin: string
+  fin: string | null
 }
 
 export interface Diputado {

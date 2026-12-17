@@ -14,6 +14,8 @@ export interface OgBarItem {
   note?: string
   /** Highlight bar (e.g. oficial / benchmark). */
   highlight?: boolean
+  /** Tied for first place (drawn in a distinct color). */
+  tied?: boolean
 }
 
 export interface OgDumbbellItem {
@@ -36,6 +38,8 @@ export interface OgKpiTile extends OgTileBase {
   changeTone?: OgChangeTone
   /** Absolute change next to percent (e.g. pb for riesgo país). */
   changeAbsText?: string
+  /** Short context line under the value (wraps up to two lines). */
+  caption?: string
 }
 
 export interface OgSparklineTile extends OgTileBase {
