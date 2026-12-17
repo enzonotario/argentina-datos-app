@@ -1,0 +1,26 @@
+import { useEffect } from 'react'
+import { useRouterState } from '@tanstack/react-router'
+import { SEARCH_INDEX } from '@/features/search/search-index'
+
+const SITE_NAME = 'ArgentinaDatos Terminal'
+
+const TITLE_BY_PATH = new Map<string, string>()
+for (const entry of SEARCH_INDEX) {
+  if (
+    (entry.kind === 'page' || entry.kind === 'dataset') &&
+    !TITLE_BY_PATH.has(entry.path)
+  ) {
+    TITLE_BY_PATH.set(entry.path, entry.title)
+  }
+}
+
+/** Keeps `document.title` in sync with the route (same format as the prerendered shells). */
+export function useDocumentTitle() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+
+  useEffect(() => {
+    const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+    const title = normalized === '/' ? undefined : TITLE_BY_PATH.get(normalized)
+    document.title = title ? `${title} · ${SITE_NAME}` : SITE_NAME
+  }, [pathname])
+}
