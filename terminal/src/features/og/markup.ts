@@ -24,7 +24,7 @@ const BORDER = '#1f2933'
 const FG = '#e6edf3'
 
 /** Fixed canvas geometry (1200×630) so tiles never overflow into the footer. */
-const CONTENT_W = 1200 - 48 * 2 - 10
+const CONTENT_W = 1200 - 48 * 2
 const GRID_H = 372
 const GAP = 12
 const TILE_PAD_X = 18
@@ -49,7 +49,8 @@ function sparkPolyline(tile: OgSparklineTile, width: number, height: number): st
   const padY = 4
   const coords = tile.points
     .map((p, i) => {
-      const x = tile.points.length === 1 ? width / 2 : (i / (tile.points.length - 1)) * width
+      const x =
+        tile.points.length === 1 ? width / 2 : (i / (tile.points.length - 1)) * width
       const y = padY + (1 - (p.value - min) / span) * (height - padY * 2)
       return `${x.toFixed(1)},${y.toFixed(1)}`
     })
@@ -64,7 +65,10 @@ function barsSvg(tile: OgBarsTile, width: number, height: number): string {
   const max = Math.max(...items.map((i) => Math.abs(i.value)), 1)
   const rowH = height / items.length
   const labelW = 96
-  const noteW = Math.max(56, Math.max(...items.map((i) => (i.note ?? '').length)) * 9 + 12)
+  const noteW = Math.max(
+    56,
+    Math.max(...items.map((i) => (i.note ?? '').length)) * 9 + 12,
+  )
   const barMax = Math.max(20, width - labelW - noteW - 8)
   const parts: string[] = []
   items.forEach((item, i) => {
@@ -131,8 +135,49 @@ function changeBadge(tile: OgKpiTile | OgSparklineTile): string {
   return `<div style="display:flex;align-items:center;margin-top:6px"><span style="font-family:'IBM Plex Mono';font-size:18px;color:${color};background:${bg};padding:3px 8px;border-radius:4px">${escapeHtml(bits)}</span></div>`
 }
 
-function tileShell(inner: string, box: TileBox): string {
-  return `<div style="display:flex;flex-direction:column;width:${box.width}px;height:${box.height}px;background:${PANEL};border:1px solid ${BORDER};border-radius:6px;padding:${TILE_PAD_Y}px ${TILE_PAD_X}px;overflow:hidden">${inner}</div>`
+/** `#rrggbb` → `rgba(r,g,b,a)`. */
+function withAlpha(hex: string, alpha: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex)
+  if (!m) return hex
+  const n = Number.parseInt(m[1]!, 16)
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`
+}
+
+/** Secondary hues blended opposite the tile tint (mesh-style glow). */
+const COMPANIONS = ['#8b5cf6', '#06b6d4', '#ec4899', '#f59e0b', '#3b82f6', '#10b981']
+
+/** Glow anchors per tile slot: [tint corner, companion corner]. */
+const ANCHORS: Array<[string, string]> = [
+  ['0% 0%', '100% 100%'],
+  ['100% 0%', '0% 100%'],
+  ['0% 100%', '100% 0%'],
+  ['100% 100%', '0% 0%'],
+]
+
+/** Two soft glows (tile tint + a companion hue) over the panel color. */
+function tileBackground(tint: string, index: number): string {
+  const [a, b] = ANCHORS[index % ANCHORS.length]!
+  const companion =
+    COMPANIONS.find((c, i) => i >= index % COMPANIONS.length && c !== tint) ??
+    COMPANIONS[0]!
+  return [
+    `radial-gradient(circle at ${a}, ${withAlpha(tint, 0.26)} 0%, ${withAlpha(tint, 0.08)} 30%, rgba(18,24,32,0) 62%)`,
+    `radial-gradient(circle at ${b}, ${withAlpha(companion, 0.16)} 0%, rgba(18,24,32,0) 50%)`,
+    `linear-gradient(160deg, #151c26 0%, ${PANEL} 100%)`,
+  ].join(', ')
+}
+
+function tileTint(tile: OgTile, accent: string): string {
+  if (tile.kind === 'sparkline' && tile.stroke) return tile.stroke
+  if (tile.kind === 'kpi' || tile.kind === 'sparkline') {
+    if (tile.changeTone === 'up') return POSITIVE
+    if (tile.changeTone === 'down') return NEGATIVE
+  }
+  return accent
+}
+
+function tileShell(inner: string, box: TileBox, tint: string, index = 0): string {
+  return `<div style="display:flex;flex-direction:column;width:${box.width}px;height:${box.height}px;background:${tileBackground(tint, index)};border:1px solid ${BORDER};border-radius:12px;padding:${TILE_PAD_Y}px ${TILE_PAD_X}px;overflow:hidden">${inner}</div>`
 }
 
 function innerW(box: TileBox): number {
@@ -143,64 +188,95 @@ function innerH(box: TileBox): number {
   return box.height - TILE_PAD_Y * 2 - 2
 }
 
-function renderKpi(tile: OgKpiTile, box: TileBox): string {
+function renderKpi(tile: OgKpiTile, box: TileBox, tint: string, index: number): string {
   const unit = tile.unit
     ? `<span style="font-family:'IBM Plex Mono';font-size:20px;color:${MUTED};margin-left:6px">${escapeHtml(tile.unit)}</span>`
     : ''
-  return tileShell(`
+  return tileShell(
+    `
     <div style="font-family:'IBM Plex Mono';font-size:16px;letter-spacing:2px;text-transform:uppercase;color:${MUTED}">${escapeHtml(tile.label)}</div>
     <div style="display:flex;align-items:baseline;margin-top:10px">
       <span style="font-family:'IBM Plex Sans';font-size:44px;font-weight:600;color:${FG};font-variant-numeric:tabular-nums;line-height:1">${escapeHtml(tile.valueText)}</span>${unit}
     </div>
     ${changeBadge(tile)}
-  `, box)
+  `,
+    box,
+    tint,
+    index,
+  )
 }
 
-function renderSparkline(tile: OgSparklineTile, box: TileBox): string {
+function renderSparkline(
+  tile: OgSparklineTile,
+  box: TileBox,
+  tint: string,
+  index: number,
+): string {
   // label (~20) + value (~40) + badge (~36) + gaps
   const sparkH = Math.max(36, Math.min(160, innerH(box) - 116))
   const unit = tile.unit
     ? `<span style="font-family:'IBM Plex Mono';font-size:18px;color:${MUTED};margin-left:6px">${escapeHtml(tile.unit)}</span>`
     : ''
-  return tileShell(`
+  return tileShell(
+    `
     <div style="font-family:'IBM Plex Mono';font-size:15px;letter-spacing:2px;text-transform:uppercase;color:${MUTED}">${escapeHtml(tile.label)}</div>
     <div style="display:flex;align-items:baseline;margin-top:6px">
       <span style="font-family:'IBM Plex Sans';font-size:36px;font-weight:600;color:${FG};font-variant-numeric:tabular-nums;line-height:1">${escapeHtml(tile.valueText)}</span>${unit}
     </div>
     ${changeBadge(tile)}
     <div style="display:flex;margin-top:auto;padding-top:8px">${sparkPolyline(tile, innerW(box), sparkH)}</div>
-  `, box)
+  `,
+    box,
+    tint,
+    index,
+  )
 }
 
 function chartH(box: TileBox, header: number, rows: number): number {
   return Math.max(40, Math.min(innerH(box) - header, rows * 40))
 }
 
-function renderBars(tile: OgBarsTile, box: TileBox): string {
-  return tileShell(`
+function renderBars(tile: OgBarsTile, box: TileBox, tint: string, index: number): string {
+  return tileShell(
+    `
     <div style="font-family:'IBM Plex Mono';font-size:15px;letter-spacing:2px;text-transform:uppercase;color:${MUTED};margin-bottom:8px">${escapeHtml(tile.label)}${tile.unit ? ` · ${escapeHtml(tile.unit)}` : ''}</div>
     <div style="flex:1;display:flex;align-items:center">${barsSvg(tile, innerW(box), chartH(box, 30, Math.min(6, tile.items.length)))}</div>
-  `, box)
+  `,
+    box,
+    tint,
+    index,
+  )
 }
 
-function renderDumbbell(tile: OgDumbbellTile, box: TileBox): string {
-  return tileShell(`
+function renderDumbbell(
+  tile: OgDumbbellTile,
+  box: TileBox,
+  tint: string,
+  index: number,
+): string {
+  return tileShell(
+    `
     <div style="font-family:'IBM Plex Mono';font-size:15px;letter-spacing:2px;text-transform:uppercase;color:${MUTED};margin-bottom:4px">${escapeHtml(tile.label)}</div>
     <div style="font-family:'IBM Plex Mono';font-size:13px;color:${MUTED};margin-bottom:8px">${escapeHtml(tile.leftName)} · ${escapeHtml(tile.rightName)}</div>
     <div style="flex:1;display:flex;align-items:center">${dumbbellSvg(tile, innerW(box), chartH(box, 56, Math.min(6, tile.items.length)))}</div>
-  `, box)
+  `,
+    box,
+    tint,
+    index,
+  )
 }
 
-function renderTile(tile: OgTile, box: TileBox): string {
+function renderTile(tile: OgTile, box: TileBox, accent: string, index: number): string {
+  const tint = tileTint(tile, accent)
   switch (tile.kind) {
     case 'kpi':
-      return renderKpi(tile, box)
+      return renderKpi(tile, box, tint, index)
     case 'sparkline':
-      return renderSparkline(tile, box)
+      return renderSparkline(tile, box, tint, index)
     case 'bars':
-      return renderBars(tile, box)
+      return renderBars(tile, box, tint, index)
     case 'dumbbell':
-      return renderDumbbell(tile, box)
+      return renderDumbbell(tile, box, tint, index)
   }
 }
 
@@ -239,7 +315,7 @@ function tilesBody(meta: OgPageMeta, accent: string, tiles: OgTile[]): string {
       <div style="font-size:34px;font-weight:600;line-height:1.1;color:#f8fafc">${escapeHtml(heading)}</div>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:${GAP}px;width:${CONTENT_W}px;height:${GRID_H}px">
-      ${shown.map((t, i) => renderTile(t, boxes[i]!)).join('')}
+      ${shown.map((t, i) => renderTile(t, boxes[i]!, accent, i)).join('')}
     </div>
   </div>`
 }
@@ -257,7 +333,7 @@ export function renderOgMarkup(
       : textOnlyBody(meta, options.accent)
 
   return `
-<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:40px 48px;background:#0b0f14;color:${FG};font-family:'IBM Plex Sans';border-left:10px solid ${options.accent}">
+<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:40px 48px;background:radial-gradient(circle at 0% 0%, ${withAlpha(options.accent, 0.2)} 0%, rgba(11,15,20,0) 42%), radial-gradient(circle at 100% 0%, rgba(139,92,246,0.14) 0%, rgba(11,15,20,0) 38%), radial-gradient(circle at 85% 110%, rgba(6,182,212,0.12) 0%, rgba(11,15,20,0) 45%), #0b0f14;color:${FG};font-family:'IBM Plex Sans'">
   <div style="display:flex;align-items:center;gap:12px;font-family:'IBM Plex Mono';font-size:20px;letter-spacing:3px;text-transform:uppercase;color:${MUTED}">
     <div style="width:12px;height:12px;border-radius:9999px;background:${options.accent}"></div>
     <span style="color:${FG};font-weight:600">ArgentinaDatos</span>
