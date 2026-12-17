@@ -22,7 +22,8 @@ import {
   useUltimasVotaciones,
 } from '@/hooks/gobierno'
 import { formatCompact, formatDate } from '@/lib/format'
-import { GOBIERNO_SOURCES, majorityBloque } from '@/services/gobierno'
+import { GOBIERNO_SOURCES, joinBloqueNames, topBloques } from '@/services/gobierno'
+import type { BloqueCount } from '@/types/gobierno'
 
 export function GobiernoDashboardPage() {
   const year = new Date().getFullYear()
@@ -32,8 +33,8 @@ export function GobiernoDashboardPage() {
   const fiscal = useResultadoFiscal()
   const presidentes = usePresidentes()
 
-  const majDip = dipBloques.data ? majorityBloque(dipBloques.data.bloques) : null
-  const majSen = senBloques.data ? majorityBloque(senBloques.data.bloques) : null
+  const topDip = topBloques(dipBloques.data?.bloques ?? [])
+  const topSen = topBloques(senBloques.data?.bloques ?? [])
   const lastPrimario = fiscal.data?.lastPrimario
 
   const fiscalFooter = fiscal.isError
@@ -87,38 +88,23 @@ export function GobiernoDashboardPage() {
           <DashboardGrid>
             <DashboardRow height={KPI_ROW_HEIGHT}>
               <DashboardCell span={4}>
-                <MetricCard
-                  label="Bloque mayoritario · Diputados"
-                  value={majDip?.cantidad ?? 0}
-                  unit="bancas"
-                  footer={
-                    dipBloques.isError
-                      ? 'Error de fuente'
-                      : majDip
-                        ? `${majDip.nombre} · ${dipBloques.data?.total ?? '—'} total`
-                        : 'Cargando…'
-                  }
-                  footerTitle={
-                    majDip
-                      ? `${majDip.nombre} · ${dipBloques.data?.total ?? '—'} total`
-                      : undefined
-                  }
-                  sources={[GOBIERNO_SOURCES.diputados]}
+                <TopBloqueCard
+                  chamber="Diputados"
+                  panelKey="bloque-mayoritario-diputados"
+                  top={topDip}
+                  total={dipBloques.data?.total}
+                  isError={dipBloques.isError}
+                  source={GOBIERNO_SOURCES.diputados}
                 />
               </DashboardCell>
               <DashboardCell span={4}>
-                <MetricCard
-                  label="Bloque mayoritario · Senado"
-                  value={majSen?.cantidad ?? 0}
-                  unit="bancas"
-                  footer={
-                    senBloques.isError
-                      ? 'Error de fuente'
-                      : majSen
-                        ? `${majSen.nombre} · ${senBloques.data?.total ?? '—'} total`
-                        : 'Cargando…'
-                  }
-                  sources={[GOBIERNO_SOURCES.senado]}
+                <TopBloqueCard
+                  chamber="Senado"
+                  panelKey="bloque-mayoritario-senado"
+                  top={topSen}
+                  total={senBloques.data?.total}
+                  isError={senBloques.isError}
+                  source={GOBIERNO_SOURCES.senado}
                 />
               </DashboardCell>
               <DashboardCell span={4}>
@@ -305,5 +291,47 @@ export function GobiernoDashboardPage() {
         </DashboardSection>
       </div>
     </div>
+  )
+}
+
+function TopBloqueCard({
+  chamber,
+  panelKey,
+  top,
+  total,
+  isError,
+  source,
+}: {
+  chamber: string
+  panelKey: string
+  top: BloqueCount[]
+  total: number | undefined
+  isError: boolean
+  source: (typeof GOBIERNO_SOURCES)[keyof typeof GOBIERNO_SOURCES]
+}) {
+  const tied = top.length > 1
+  const names = joinBloqueNames(top)
+  const footer = isError
+    ? 'Error de fuente'
+    : top.length === 0
+      ? 'Cargando…'
+      : tied
+        ? `Empate: ${names} · ${total ?? '—'} total`
+        : `${names} · ${total ?? '—'} total`
+
+  return (
+    <MetricCard
+      label={
+        tied
+          ? `Bloque mayoritario · ${chamber} · empate (${top.length})`
+          : `Bloque mayoritario · ${chamber}`
+      }
+      panelKey={panelKey}
+      value={top[0]?.cantidad ?? 0}
+      unit={tied ? 'bancas c/u' : 'bancas'}
+      footer={footer}
+      footerTitle={footer}
+      sources={[source]}
+    />
   )
 }

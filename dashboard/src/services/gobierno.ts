@@ -442,14 +442,24 @@ export async function fetchResultadoFiscal(): Promise<ResultadoFiscal> {
   const { series, meta } = await seriesGet(ids, { sort: 'asc', metadata: 'full' })
   return {
     label: FISCAL_LABEL,
-    primario: buildSerie(FISCAL_SERIES.primario, 'Resultado primario', series[0] ?? [], meta),
+    primario: buildSerie(
+      FISCAL_SERIES.primario,
+      'Resultado primario',
+      series[0] ?? [],
+      meta,
+    ),
     financiero: buildSerie(
       FISCAL_SERIES.financiero,
       'Resultado financiero',
       series[1] ?? [],
       meta,
     ),
-    intereses: buildSerie(FISCAL_SERIES.intereses, 'Intereses netos', series[2] ?? [], meta),
+    intereses: buildSerie(
+      FISCAL_SERIES.intereses,
+      'Intereses netos',
+      series[2] ?? [],
+      meta,
+    ),
   }
 }
 
@@ -474,4 +484,18 @@ export function latestPoint(points: Array<{ date: string; value: number }>) {
 
 export function majorityBloque(bloques: BloqueCount[]): BloqueCount | null {
   return bloques[0] ?? null
+}
+
+/** Every bloque tied for the most seats (length > 1 means a tie for first). */
+export function topBloques(bloques: BloqueCount[]): BloqueCount[] {
+  const max = Math.max(0, ...bloques.map((b) => b.cantidad))
+  if (max === 0) return []
+  return bloques.filter((b) => b.cantidad === max)
+}
+
+/** "A", "A y B", "A, B y C". */
+export function joinBloqueNames(bloques: BloqueCount[]): string {
+  const names = bloques.map((b) => b.nombre)
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`
 }
