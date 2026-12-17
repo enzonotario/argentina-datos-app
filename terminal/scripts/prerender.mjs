@@ -1,7 +1,7 @@
 /**
  * Post-build prerender. For every route it writes:
  * - `dist/<route>.html`: the app shell with route-specific <title> and meta tags.
- * - `dist/og/<route>.png`: a 1200×630 Open Graph image rendered with Takumi.
+ * - `dist/og/<buildId>/<route>.png`: a 1200×630 Open Graph image rendered with Takumi.
  *
  * Routes come from the search index (pages from the nav + one page per
  * dataset). OG tiles reuse app services via Vite `ssrLoadModule` (memoized,
@@ -59,8 +59,9 @@ function sectionAccent(route) {
 function renderShell(template, route, { title, description }) {
   const fullTitle = title ? `${title} · ${SITE_NAME}` : SITE_NAME
   const pageUrl = `${SITE_URL}${route === '/' ? '/' : route}`
-  // Versioned per build so CDN and social caches pick up fresh snapshots.
-  const imageUrl = `${SITE_URL}/og/${routeSlug(route)}.png?v=${BUILD_ID}`
+  // Versioned path per build: the CDN ignores query strings, and social
+  // networks cache images by URL.
+  const imageUrl = `${SITE_URL}/og/${BUILD_ID}/${routeSlug(route)}.png`
   const meta = [
     `<link rel="canonical" href="${escapeHtml(pageUrl)}" />`,
     `<meta property="og:site_name" content="${escapeHtml(SITE_NAME)}" />`,
@@ -190,7 +191,7 @@ try {
       format: 'png',
       fonts,
     })
-    const ogTarget = path.join(distDir, 'og', `${routeSlug(route)}.png`)
+    const ogTarget = path.join(distDir, 'og', BUILD_ID, `${routeSlug(route)}.png`)
     await mkdir(path.dirname(ogTarget), { recursive: true })
     await writeFile(ogTarget, png)
   }
