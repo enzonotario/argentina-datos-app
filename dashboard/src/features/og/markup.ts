@@ -16,12 +16,12 @@ function escapeHtml(value: string): string {
     .replaceAll('>', '&gt;')
 }
 
-const POSITIVE = '#34d399'
-const NEGATIVE = '#f87171'
-const MUTED = '#8b98a5'
-const PANEL = '#121820'
-const BORDER = '#1f2933'
-const FG = '#e6edf3'
+const POSITIVE = '#059669'
+const NEGATIVE = '#dc2626'
+const MUTED = '#6b7280'
+const PANEL = '#ffffff'
+const BORDER = '#e7e5e4'
+const FG = '#111827'
 
 /** Fixed canvas geometry (1200×630) so tiles never overflow into the footer. */
 const CONTENT_W = 1200 - 48 * 2
@@ -55,7 +55,7 @@ function sparkPolyline(tile: OgSparklineTile, width: number, height: number): st
       return `${x.toFixed(1)},${y.toFixed(1)}`
     })
     .join(' ')
-  const stroke = tile.stroke ?? '#60a5fa'
+  const stroke = tile.stroke ?? '#3b82f6'
   return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg"><polyline fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${coords}"/></svg>`
 }
 
@@ -127,10 +127,10 @@ function changeBadge(tile: OgKpiTile | OgSparklineTile): string {
   const color = changeColor(tile.changeTone)
   const bg =
     tile.changeTone === 'up'
-      ? 'rgba(52,211,153,0.15)'
+      ? 'rgba(5,150,105,0.12)'
       : tile.changeTone === 'down'
-        ? 'rgba(248,113,113,0.15)'
-        : 'rgba(139,152,165,0.12)'
+        ? 'rgba(220,38,38,0.1)'
+        : 'rgba(107,114,128,0.1)'
   const bits = [tile.changeText, tile.changeAbsText].filter(Boolean).join(' · ')
   return `<div style="display:flex;align-items:center;margin-top:6px"><span style="font-family:'IBM Plex Mono';font-size:18px;color:${color};background:${bg};padding:3px 8px;border-radius:4px">${escapeHtml(bits)}</span></div>`
 }
@@ -161,9 +161,9 @@ function tileBackground(tint: string, index: number): string {
     COMPANIONS.find((c, i) => i >= index % COMPANIONS.length && c !== tint) ??
     COMPANIONS[0]!
   return [
-    `radial-gradient(circle at ${a}, ${withAlpha(tint, 0.26)} 0%, ${withAlpha(tint, 0.08)} 30%, rgba(18,24,32,0) 62%)`,
-    `radial-gradient(circle at ${b}, ${withAlpha(companion, 0.16)} 0%, rgba(18,24,32,0) 50%)`,
-    `linear-gradient(160deg, #151c26 0%, ${PANEL} 100%)`,
+    `radial-gradient(circle at ${a}, ${withAlpha(tint, 0.2)} 0%, ${withAlpha(tint, 0.07)} 30%, rgba(255,255,255,0) 60%)`,
+    `radial-gradient(circle at ${b}, ${withAlpha(companion, 0.1)} 0%, rgba(255,255,255,0) 50%)`,
+    `linear-gradient(160deg, ${PANEL} 0%, #fcfcfb 100%)`,
   ].join(', ')
 }
 
@@ -177,7 +177,7 @@ function tileTint(tile: OgTile, accent: string): string {
 }
 
 function tileShell(inner: string, box: TileBox, tint: string, index = 0): string {
-  return `<div style="display:flex;flex-direction:column;width:${box.width}px;height:${box.height}px;background:${tileBackground(tint, index)};border:1px solid ${BORDER};border-radius:12px;padding:${TILE_PAD_Y}px ${TILE_PAD_X}px;overflow:hidden">${inner}</div>`
+  return `<div style="display:flex;flex-direction:column;width:${box.width}px;height:${box.height}px;background:${tileBackground(tint, index)};border:1px solid ${BORDER};border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,0.04), 0 4px 16px rgba(15,23,42,0.04);padding:${TILE_PAD_Y}px ${TILE_PAD_X}px;overflow:hidden">${inner}</div>`
 }
 
 function innerW(box: TileBox): number {
@@ -298,8 +298,8 @@ function textOnlyBody(meta: OgPageMeta, accent: string): string {
   return `
   <div style="display:flex;flex-direction:column;gap:14px;flex:1;justify-content:center">
     <div style="font-family:'IBM Plex Mono';font-size:22px;letter-spacing:3px;text-transform:uppercase;color:${accent}">${escapeHtml(kicker)}</div>
-    <div style="font-size:${headingSize}px;font-weight:600;line-height:1.05;color:#f8fafc">${escapeHtml(heading)}</div>
-    <div style="font-size:24px;line-height:1.35;color:#9aa7b4;max-width:1000px">${escapeHtml(meta.description)}</div>
+    <div style="font-size:${headingSize}px;font-weight:600;line-height:1.05;color:#0f172a">${escapeHtml(heading)}</div>
+    <div style="font-size:24px;line-height:1.35;color:#4b5563;max-width:1000px">${escapeHtml(meta.description)}</div>
   </div>`
 }
 
@@ -312,7 +312,7 @@ function tilesBody(meta: OgPageMeta, accent: string, tiles: OgTile[]): string {
   <div style="display:flex;flex-direction:column;gap:14px">
     <div style="display:flex;flex-direction:column;gap:4px">
       <div style="font-family:'IBM Plex Mono';font-size:18px;letter-spacing:2px;text-transform:uppercase;color:${accent}">${escapeHtml(kicker)}</div>
-      <div style="font-size:34px;font-weight:600;line-height:1.1;color:#f8fafc">${escapeHtml(heading)}</div>
+      <div style="font-size:34px;font-weight:600;line-height:1.1;color:#0f172a">${escapeHtml(heading)}</div>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:${GAP}px;width:${CONTENT_W}px;height:${GRID_H}px">
       ${shown.map((t, i) => renderTile(t, boxes[i]!, accent, i)).join('')}
@@ -333,7 +333,7 @@ export function renderOgMarkup(
       : textOnlyBody(meta, options.accent)
 
   return `
-<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:40px 48px;background:radial-gradient(circle at 0% 0%, ${withAlpha(options.accent, 0.2)} 0%, rgba(11,15,20,0) 42%), radial-gradient(circle at 100% 0%, rgba(139,92,246,0.14) 0%, rgba(11,15,20,0) 38%), radial-gradient(circle at 85% 110%, rgba(6,182,212,0.12) 0%, rgba(11,15,20,0) 45%), #0b0f14;color:${FG};font-family:'IBM Plex Sans'">
+<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:40px 48px;background:radial-gradient(circle at 0% 0%, ${withAlpha(options.accent, 0.16)} 0%, rgba(243,243,241,0) 42%), radial-gradient(circle at 100% 0%, rgba(139,92,246,0.1) 0%, rgba(243,243,241,0) 38%), radial-gradient(circle at 85% 110%, rgba(6,182,212,0.1) 0%, rgba(243,243,241,0) 45%), #f3f3f1;color:${FG};font-family:'IBM Plex Sans'">
   <div style="display:flex;align-items:center;gap:12px;font-family:'IBM Plex Mono';font-size:20px;letter-spacing:3px;text-transform:uppercase;color:${MUTED}">
     <div style="width:12px;height:12px;border-radius:9999px;background:${options.accent}"></div>
     <span style="color:${FG};font-weight:600">ArgentinaDatos</span>

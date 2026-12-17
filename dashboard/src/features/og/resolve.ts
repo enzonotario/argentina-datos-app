@@ -274,7 +274,7 @@ async function resolveRiesgo(kind: 'kpi' | 'sparkline', n: number): Promise<OgTi
     changeAbsText,
     changeTone: tone,
     points,
-    stroke: '#f59e0b',
+    stroke: '#d97706',
     source: 'ArgentinaDatos',
   }
 }
@@ -319,7 +319,7 @@ async function resolveInflacion(
     changeText: ch.text,
     changeTone: ch.tone,
     points,
-    stroke: '#a78bfa',
+    stroke: '#8b5cf6',
     source: 'ArgentinaDatos',
   }
 }
@@ -356,7 +356,7 @@ async function resolveReservas(kind: 'kpi' | 'sparkline', n: number): Promise<Og
     changeText: ch.text,
     changeTone: ch.tone,
     points,
-    stroke: '#34d399',
+    stroke: '#10b981',
     source: 'BCRA',
   }
 }
@@ -400,7 +400,7 @@ async function resolveEmae(
       changeText: ch.text,
       changeTone: ch.tone,
       points,
-      stroke: '#38bdf8',
+      stroke: '#0ea5e9',
       source: 'datos.gob.ar',
     }
   }
@@ -435,7 +435,7 @@ async function resolveEmae(
     changeText: ch.text,
     changeTone: ch.tone,
     points,
-    stroke: '#38bdf8',
+    stroke: '#0ea5e9',
     source: 'datos.gob.ar',
   }
 }
@@ -722,7 +722,7 @@ async function resolveMonetario(
     changeText: ch.text,
     changeTone: ch.tone,
     points,
-    stroke: '#94a3b8',
+    stroke: '#64748b',
     source: 'BCRA',
   }
 }
