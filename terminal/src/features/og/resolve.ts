@@ -100,18 +100,20 @@ function sliceSpark(points: OgSparkPoint[], n: number): OgSparkPoint[] {
 function seriesChange(
   values: number[],
   mode: 'delta' | 'pct' = 'pct',
+  { invert = false, deltaUnit }: { invert?: boolean; deltaUnit?: string } = {},
 ): { text?: string; tone: OgChangeTone; absText?: string } {
   const ch = lastChange(values, mode)
   if (ch == null) return { tone: 'flat' }
   if (mode === 'pct') {
     return {
       text: formatChange(ch, { asPercent: true, asRatio: false }),
-      tone: toneFromChange(ch),
+      tone: toneFromChange(ch, invert),
     }
   }
+  const text = formatChange(ch, { asPercent: false })
   return {
-    text: formatChange(ch, { asPercent: false }),
-    tone: toneFromChange(ch),
+    text: deltaUnit ? `${text} ${deltaUnit}` : text,
+    tone: toneFromChange(ch, invert),
   }
 }
 
@@ -234,7 +236,7 @@ async function resolveRiesgo(kind: 'kpi' | 'sparkline', n: number): Promise<OgTi
   const changeText =
     pct == null ? undefined : formatChange(pct, { asPercent: true, asRatio: false })
   const changeAbsText =
-    abs == null ? undefined : `${formatChange(abs, { asPercent: false })} pb`
+    abs == null ? undefined : `${formatChange(Math.round(abs), { asPercent: false })} pb`
   const tone = toneFromChange(pct, true)
 
   if (kind === 'kpi') {
@@ -290,7 +292,8 @@ async function resolveInflacion(
   const last = lastFechaValor(series)
   if (!last) return null
   const vals = series.map((p) => p.valor)
-  const ch = seriesChange(vals, 'delta')
+  // Lower inflation is good: invert colors; change is in percentage points.
+  const ch = seriesChange(vals, 'delta', { invert: true, deltaUnit: 'pp' })
   const label = which === 'mensual' ? 'Inflación mensual' : 'Inflación interanual'
   if (kind === 'kpi') {
     return {
@@ -534,7 +537,7 @@ async function resolveLetras(
     items: sample.map((r) => ({
       label: r.ticker,
       value: r.temPorcentaje,
-      note: `${formatNumber(r.diasAlVencimiento, { maximumFractionDigits: 0 })}d`,
+      note: `${formatNumber(r.temPorcentaje, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% · ${formatNumber(r.diasAlVencimiento, { maximumFractionDigits: 0 })}d`,
     })),
     source: 'ArgentinaDatos',
   }
