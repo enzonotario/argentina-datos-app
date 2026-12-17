@@ -17,6 +17,8 @@ import { createServer } from 'vite'
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(rootDir, 'dist')
+/** Changes on every build; appended to OG image URLs. */
+const BUILD_ID = Date.now().toString(36)
 const SITE_URL = (process.env.SITE_URL ?? 'https://terminal.argentinadatos.com').replace(
   /\/+$/,
   '',
@@ -57,7 +59,8 @@ function sectionAccent(route) {
 function renderShell(template, route, { title, description }) {
   const fullTitle = title ? `${title} · ${SITE_NAME}` : SITE_NAME
   const pageUrl = `${SITE_URL}${route === '/' ? '/' : route}`
-  const imageUrl = `${SITE_URL}/og/${routeSlug(route)}.png`
+  // Versioned per build so CDN and social caches pick up fresh snapshots.
+  const imageUrl = `${SITE_URL}/og/${routeSlug(route)}.png?v=${BUILD_ID}`
   const meta = [
     `<link rel="canonical" href="${escapeHtml(pageUrl)}" />`,
     `<meta property="og:site_name" content="${escapeHtml(SITE_NAME)}" />`,
