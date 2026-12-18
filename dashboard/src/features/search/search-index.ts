@@ -331,16 +331,31 @@ function registerBlocks(): SearchEntry[] {
   add('panel', '/gobierno/diputados', 'Diputados', [
     'Composición por bloque',
     'Bancas por bloque',
+    { title: 'Distribución por provincia', panelKey: 'distribucion-provincia' },
+    {
+      title: 'Matriz provincia × bloque',
+      panelKey: 'matriz-provincia-bloque',
+      keywords: ['heatmap', 'mapa de calor'],
+    },
     'Nómina',
   ])
   add('panel', '/gobierno/senadores', 'Senadores', [
     'Composición por bloque',
     'Bancas por bloque',
+    { title: 'Distribución por provincia', panelKey: 'distribucion-provincia' },
+    {
+      title: 'Matriz provincia × bloque',
+      panelKey: 'matriz-provincia-bloque',
+      keywords: ['heatmap', 'mapa de calor'],
+    },
     'Nómina vigente',
   ])
   add('panel', '/gobierno/votaciones', 'Votaciones', [
     { title: 'Actas', panelKey: 'actas' },
-    'Detalle de votación',
+    {
+      title: 'Detalle de votación',
+      keywords: ['voto por provincia', 'voto por bloque', 'heatmap', 'senado'],
+    },
   ])
   add('panel', '/gobierno/presupuesto', 'Presupuesto', [
     'Ingresos y gastos · 12m',

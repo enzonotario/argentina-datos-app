@@ -128,3 +128,8 @@ export function formatDate(
 export function formatDateTime(value: string | Date): string {
   return formatDate(value, "dd/MM/yyyy HH:mm")
 }
+
+/** Escape text for ECharts HTML tooltips (data comes from external APIs). */
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+}

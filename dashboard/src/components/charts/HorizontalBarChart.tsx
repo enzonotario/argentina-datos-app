@@ -17,6 +17,8 @@ interface HorizontalBarChartProps {
   height?: number
   unit?: string
   valueFormatter?: (value: number) => string
+  /** Category label column width (px). */
+  labelWidth?: number
 }
 
 export function HorizontalBarChart({
@@ -25,6 +27,7 @@ export function HorizontalBarChart({
   height,
   unit = '%',
   valueFormatter,
+  labelWidth = 88,
 }: HorizontalBarChartProps) {
   const tokens = useChartThemeTokens()
   const resolvedHeight = height ?? Math.max(180, items.length * 22 + 40)
@@ -38,7 +41,7 @@ export function HorizontalBarChart({
 
     return {
       animation: false,
-      grid: { left: 96, right: 48, top: 8, bottom: 8 },
+      grid: { left: labelWidth + 8, right: 48, top: 8, bottom: 8 },
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
@@ -77,7 +80,7 @@ export function HorizontalBarChart({
           color: tokens.foreground,
           fontSize: 10,
           fontFamily: 'IBM Plex Mono, monospace',
-          width: 88,
+          width: labelWidth,
           overflow: 'truncate',
         },
       },
@@ -106,7 +109,7 @@ export function HorizontalBarChart({
         },
       ],
     }
-  }, [items, tokens, unit, valueFormatter])
+  }, [items, labelWidth, tokens, unit, valueFormatter])
 
   return (
     <ReactEChartsCore

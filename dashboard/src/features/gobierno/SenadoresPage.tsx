@@ -5,6 +5,7 @@ import {
   DashboardRow,
 } from '@/components/layout/DashboardGrid'
 import { DashboardPanel } from '@/components/panels/DashboardPanel'
+import { ChamberCompositionPanels } from '@/features/gobierno/components/ChamberCompositionPanels'
 import { GobiernoSubnav } from '@/features/gobierno/components/GobiernoSubnav'
 import { MembersTable, type MemberRow } from '@/features/gobierno/components/MembersTable'
 import { ParliamentChart } from '@/features/gobierno/components/ParliamentChart'
@@ -73,6 +74,16 @@ export function SenadoresPage() {
             </DashboardPanel>
           </DashboardCell>
         </DashboardRow>
+
+        <ChamberCompositionPanels
+          members={rows}
+          memberNoun="senadores"
+          loading={list.isLoading}
+          error={list.isError ? 'No se pudo cargar /senado/senadores' : null}
+          sourceName="ArgentinaDatos"
+          sourceUrl="https://api.argentinadatos.com/v1/senado/senadores"
+          updatedAt={bloques.data?.updatedAt}
+        />
 
         <DashboardRow>
           <DashboardCell span={12}>
