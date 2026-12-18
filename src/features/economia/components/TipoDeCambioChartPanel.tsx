@@ -4,6 +4,7 @@ import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
 import { DashboardPanel } from '@/components/panels/DashboardPanel'
 import { filterByRange } from '@/features/economia/lib/range'
 import { useDolarCasa } from '@/hooks/economia'
+import { formatArsPrice } from '@/lib/format'
 import { CAPTURE_EXCLUDE_ATTR } from '@/lib/panel-capture'
 import {
   DOLAR_PANEL_SOURCES,
@@ -91,7 +92,7 @@ export function TipoDeCambioChartPanel({
         ) : undefined
       }
     >
-      <TimeSeriesChart series={fxSeries} height={height} />
+      <TimeSeriesChart series={fxSeries} height={height} formatValue={formatArsPrice} />
     </DashboardPanel>
   )
 }

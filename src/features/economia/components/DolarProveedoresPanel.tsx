@@ -4,7 +4,7 @@ import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
 import { DashboardPanel } from '@/components/panels/DashboardPanel'
 import { ChangeCell, DashboardTable } from '@/components/tables/DashboardTable'
 import { useComparaDolarHistory, useComparaDolarProviders } from '@/hooks/economia'
-import { formatNumber } from '@/lib/format'
+import { formatArsPrice, formatNumber } from '@/lib/format'
 import {
   COMPARADOLAR_ENDPOINTS,
   COMPARADOLAR_SOURCE,
@@ -271,7 +271,7 @@ export function DolarProveedoresHistoryPanel({
           : COMPARADOLAR_ENDPOINTS.asset(asset)
       }
     >
-      <TimeSeriesChart series={historySeries} height={220} />
+      <TimeSeriesChart series={historySeries} height={220} formatValue={formatArsPrice} />
     </DashboardPanel>
   )
 }

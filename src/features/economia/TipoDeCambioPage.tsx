@@ -18,7 +18,7 @@ import { PixBrlPanel } from '@/features/economia/components/PixBrlPanel'
 import { filterByRange } from '@/features/economia/lib/range'
 import { computeSeriesStats, toDatedValues } from '@/features/economia/lib/stats'
 import { useDolarCasa } from '@/hooks/economia'
-import { formatDate, formatNumber } from '@/lib/format'
+import { formatArsPrice, formatDate, formatNumber } from '@/lib/format'
 import {
   computeBrecha,
   DOLAR_PANEL_SOURCES,
@@ -255,7 +255,7 @@ export function TipoDeCambioPage() {
             onChange={setCasaTab}
             aria-label="Casa"
           />
-          <TimeSeriesChart series={series} height={300} />
+          <TimeSeriesChart series={series} height={300} formatValue={formatArsPrice} />
           <p className="text-muted-foreground font-mono text-[10px]">
             Brechas vs oficial — Blue{' '}
             {computeBrecha(lastBlue?.venta ?? NaN, lastOficial?.venta ?? NaN) == null

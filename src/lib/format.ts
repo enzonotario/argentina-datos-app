@@ -44,8 +44,9 @@ export function formatCompact(value: number): string {
 }
 
 /**
- * Axis/tooltip compact labels in es-AR style: "15 M", "1,4 B", "15 k".
+ * Axis/tooltip compact labels in es-AR style: "15 M", "1,4 B", "1.500".
  * Prefer B for ≥1e9 so fiscal charts stay readable (Intl often stays on "M").
+ * Thousands stay in full ("1.500", not "1,5 k"): prices like the dollar live there.
  */
 export function formatAxisCompact(value: number): string {
   if (!Number.isFinite(value)) return '—'
@@ -53,8 +54,16 @@ export function formatAxisCompact(value: number): string {
   const sign = value < 0 ? '-' : ''
   if (abs >= 1e9) return `${sign}${formatNumber(abs / 1e9)} B`
   if (abs >= 1e6) return `${sign}${formatNumber(abs / 1e6)} M`
-  if (abs >= 1e3) return `${sign}${formatNumber(abs / 1e3)} k`
+  if (abs >= 1e3) return `${sign}${formatNumber(abs, { maximumFractionDigits: 0 })}`
   return formatNumber(value)
+}
+
+/** ARS price labels for axes/tooltips: "$1.500", "$1.457,5". */
+export function formatArsPrice(value: number): string {
+  if (!Number.isFinite(value)) return '—'
+  const digits = Math.abs(value) >= 100 ? 1 : 2
+  const sign = value < 0 ? '-' : ''
+  return `${sign}$${formatNumber(Math.abs(value), { maximumFractionDigits: digits })}`
 }
 
 /**
