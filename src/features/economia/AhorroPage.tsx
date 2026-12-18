@@ -10,11 +10,13 @@ import {
 } from '@/components/layout/DashboardGrid'
 import { DashboardPanel } from '@/components/panels/DashboardPanel'
 import { DashboardTable } from '@/components/tables/DashboardTable'
+import { Badge } from '@/components/ui/badge'
 import { GlossaryText } from '@/components/dashboard/GlossaryText'
 import { EconomiaSubNav } from '@/features/economia/components/EconomiaSubNav'
 import { TasaRealHoyPanel } from '@/features/economia/components/TasaRealHoyPanel'
 import { KpiSlot } from '@/features/economia/components/KpiSlot'
 import {
+  useCuentasRemuneradasArs,
   useCuentasRemuneradasUsd,
   useFciComparatasas,
   useFciHistorico,
@@ -27,23 +29,27 @@ import { formatCompact, formatDate, formatNumber } from '@/lib/format'
 import {
   AHORRO_ENDPOINTS,
   AHORRO_SOURCES,
+  CUENTAS_ARS_FRESHNESS_DAYS,
   REAL_RATE_FORMULA,
-  bestBilleteraArs,
+  bestCuentaRemuneradaArs,
   bestHipotecarioUva,
   bestMoneyMarket,
   bestPlazoFijo,
+  cuentaKpiFooter,
   flattenBilleterasArs,
   median,
   moneyMarketArsFunds,
   rateToPercent,
   realMonthlyRateFromTna,
   slugificarNombreFondo,
+  toCuentaRemuneradaArsRows,
   toHipotecarioUvaRows,
   toPlazoFijoRows,
 } from '@/services/ahorro'
 import { ECONOMIA_SOURCES, lastFechaValor } from '@/services/economia'
 import type {
   BilleteraArsRow,
+  CuentaRemuneradaArsRow,
   CuentaRemuneradaUsd,
   FciFondo,
   HipotecarioUvaRow,
@@ -73,6 +79,7 @@ function RateBar({ value, max }: { value: number | null; max: number }) {
 export function AhorroPage() {
   const plazoFijoQ = usePlazoFijo()
   const rendimientosQ = useRendimientos()
+  const cuentasArsQ = useCuentasRemuneradasArs()
   const cuentasUsdQ = useCuentasRemuneradasUsd()
   const fciQ = useFciComparatasas()
   const inflacionQ = useInflacionMensual()
@@ -98,7 +105,15 @@ export function AhorroPage() {
       .filter((v): v is number => v != null && Number.isFinite(v))
     return median(vals)
   }, [pfRows])
-  const bestWallet = useMemo(() => bestBilleteraArs(billeteras), [billeteras])
+  const cuentasArs = useMemo(
+    () => toCuentaRemuneradaArsRows(cuentasArsQ.data ?? []),
+    [cuentasArsQ.data],
+  )
+  const bestCuenta = useMemo(() => bestCuentaRemuneradaArs(cuentasArs), [cuentasArs])
+  const cuentasArsMax = useMemo(
+    () => Math.max(0, ...cuentasArs.map((r) => r.tnaPercent)),
+    [cuentasArs],
+  )
   const bestMm = useMemo(() => bestMoneyMarket(mmFunds), [mmFunds])
   const hipotecarios = useMemo(
     () => toHipotecarioUvaRows(hipotecariosQ.data ?? []),
@@ -180,6 +195,103 @@ export function AhorroPage() {
       },
     ],
     [pfMax],
+  )
+
+  const cuentaArsColumns = useMemo<ColumnDef<CuentaRemuneradaArsRow>[]>(
+    () => [
+      {
+        accessorKey: 'nombre',
+        header: 'Entidad',
+        cell: ({ row }) => {
+          const r = row.original
+          return (
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="max-w-[14rem] truncate" title={r.fondo}>
+                {r.nombre}
+              </span>
+              {r.condicionesEspeciales ? (
+                <Badge
+                  variant="outline"
+                  className="h-4 px-1.5 font-mono text-[9px] uppercase"
+                >
+                  Condiciones especiales
+                </Badge>
+              ) : null}
+              {r.plazoMinDias > 0 ? (
+                <Badge
+                  variant="outline"
+                  className="h-4 px-1.5 font-mono text-[9px] uppercase"
+                >
+                  {r.plazoMaxDias > r.plazoMinDias
+                    ? `Plazo ${r.plazoMinDias}–${r.plazoMaxDias} d`
+                    : `Plazo ${r.plazoMinDias} d`}
+                </Badge>
+              ) : null}
+              {r.stale ? (
+                <Badge
+                  variant="outline"
+                  className="h-4 px-1.5 font-mono text-[9px] text-amber-600 uppercase dark:text-amber-400"
+                >
+                  Desactualizada
+                </Badge>
+              ) : null}
+            </div>
+          )
+        },
+      },
+      {
+        accessorKey: 'tnaPercent',
+        header: 'TNA',
+        meta: { align: 'right', numeric: true },
+        cell: ({ getValue }) => (
+          <RateBar value={getValue<number>()} max={cuentasArsMax || 1} />
+        ),
+      },
+      {
+        accessorKey: 'teaPercent',
+        header: 'TEA',
+        meta: { align: 'right', numeric: true },
+        cell: ({ getValue }) => {
+          const v = getValue<number | null>()
+          return v == null ? '—' : `${formatNumber(v)}%`
+        },
+      },
+      {
+        accessorKey: 'tope',
+        header: 'Tope',
+        meta: { align: 'right', numeric: true },
+        cell: ({ getValue }) => {
+          const v = getValue<number | null>()
+          return v == null ? 'Sin tope' : `$${formatNumber(v, { maximumFractionDigits: 0 })}`
+        },
+      },
+      {
+        accessorKey: 'condicionesCorto',
+        header: 'Condiciones',
+        enableSorting: false,
+        cell: ({ row }) => {
+          const r = row.original
+          const text = r.condicionesCorto ?? r.condiciones
+          return (
+            <span
+              className="text-muted-foreground block max-w-[22rem] truncate"
+              title={r.condiciones ?? text ?? undefined}
+            >
+              {text ?? '—'}
+            </span>
+          )
+        },
+      },
+      {
+        accessorKey: 'fecha',
+        header: 'Fecha',
+        cell: ({ getValue }) => {
+          const f = getValue<string | null>()
+          return f ? formatDate(f) : '—'
+        },
+      },
+    ],
+    [cuentasArsMax],
   )
 
   const billeteraColumns = useMemo<ColumnDef<BilleteraArsRow>[]>(
@@ -347,7 +459,7 @@ export function AhorroPage() {
         <div>
           <h1 className="text-sm font-semibold tracking-tight">Ahorro y tasas</h1>
           <p className="text-muted-foreground text-xs">
-            <GlossaryText text="Plazo fijo, billeteras remuneradas, FCI money market, créditos UVA e inflación real." />
+            <GlossaryText text="Plazo fijo, cuentas remuneradas y billeteras, FCI money market, créditos UVA e inflación real." />
           </p>
         </div>
         <EconomiaSubNav />
@@ -390,17 +502,24 @@ export function AhorroPage() {
           </DashboardCell>
           <DashboardCell span={2}>
             <KpiSlot
-              label="Mejor billetera"
-              loading={rendimientosQ.isLoading}
-              error={rendimientosQ.isError}
-              value={bestWallet?.apy}
-              unit="% APY"
-              footer={bestWallet?.entidad ?? '—'}
-              footerTitle={bestWallet?.entidad}
+              label="Mejor cuenta / billetera"
+              panelKey="mejor-billetera"
+              loading={cuentasArsQ.isLoading}
+              error={cuentasArsQ.isError}
+              value={bestCuenta?.tnaPercent}
+              unit="% TNA"
+              footer={cuentaKpiFooter(bestCuenta)}
+              footerTitle={
+                bestCuenta
+                  ? [cuentaKpiFooter(bestCuenta), bestCuenta.condicionesCorto]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : undefined
+              }
               sources={[
                 {
-                  name: AHORRO_SOURCES.rendimientos.agency,
-                  url: AHORRO_SOURCES.rendimientos.url,
+                  name: AHORRO_SOURCES.cuentasArs.agency,
+                  url: AHORRO_SOURCES.cuentasArs.url,
                 },
               ]}
             />
@@ -484,10 +603,40 @@ export function AhorroPage() {
         </DashboardRow>
 
         <DashboardRow>
+          <DashboardCell span={12}>
+            <DashboardPanel
+              title="Cuentas remuneradas y billeteras (ARS)"
+              panelKey="billeteras-cuentas-remuneradas-ars"
+              description={`TNA en pesos · el KPI toma la mejor con disponibilidad inmediata (T+0), sin condiciones especiales y tasa de los últimos ${CUENTAS_ARS_FRESHNESS_DAYS} días`}
+              loading={cuentasArsQ.isLoading}
+              error={
+                cuentasArsQ.isError
+                  ? 'No se pudo cargar cuentas remuneradas'
+                  : null
+              }
+              empty={
+                !cuentasArsQ.isLoading &&
+                !cuentasArsQ.isError &&
+                cuentasArs.length === 0
+              }
+              sourceName="ArgentinaDatos"
+              sourceUrl={AHORRO_ENDPOINTS.cuentasRemuneradasArs}
+              updatedAt={cuentasArs.find((r) => !r.stale)?.fecha ?? undefined}
+            >
+              <DashboardTable
+                data={cuentasArs}
+                columns={cuentaArsColumns}
+                initialSorting={[{ id: 'tnaPercent', desc: true }]}
+              />
+            </DashboardPanel>
+          </DashboardCell>
+        </DashboardRow>
+
+        <DashboardRow>
           <DashboardCell span={7}>
             <DashboardPanel
-              title="Billeteras / cuentas remuneradas (ARS)"
-              description="APY en pesos · rendimientos"
+              title="Billeteras cripto (APY)"
+              description="APY en pesos de billeteras y exchanges cripto"
               loading={rendimientosQ.isLoading}
               error={
                 rendimientosQ.isError ? 'No se pudo cargar rendimientos' : null

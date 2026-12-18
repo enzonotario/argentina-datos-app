@@ -47,8 +47,8 @@ import {
   useInflacionInteranual,
   useInflacionMensual,
   useLetras,
+  useCuentasRemuneradasArs,
   usePlazoFijo,
-  useRendimientos,
   useReservas,
   useRiesgoPais,
   useRiesgoPaisActual,
@@ -64,9 +64,10 @@ import { useProvinciasRanking } from '@/hooks/territorio'
 import { formatCompact, formatDate, formatMillionScale, formatNumber } from '@/lib/format'
 import {
   AHORRO_SOURCES,
-  bestBilleteraArs,
+  bestCuentaRemuneradaArs,
   bestPlazoFijo,
-  flattenBilleterasArs,
+  cuentaKpiFooter,
+  toCuentaRemuneradaArsRows,
   toPlazoFijoRows,
 } from '@/services/ahorro'
 import {
@@ -121,7 +122,7 @@ export function OverviewPage() {
   const bonosUsd = useArgBonds()
   const letras = useLetras()
   const plazoFijo = usePlazoFijo()
-  const rendimientos = useRendimientos()
+  const cuentasArs = useCuentasRemuneradasArs()
   const comparaUsd = useComparaDolarProviders('usd')
 
   const dipBloques = useDiputadosBloques()
@@ -295,9 +296,9 @@ export function OverviewPage() {
     () => bestPlazoFijo(toPlazoFijoRows(plazoFijo.data ?? [])),
     [plazoFijo.data],
   )
-  const bestWallet = useMemo(
-    () => bestBilleteraArs(flattenBilleterasArs(rendimientos.data ?? [])),
-    [rendimientos.data],
+  const bestCuenta = useMemo(
+    () => bestCuentaRemuneradaArs(toCuentaRemuneradaArsRows(cuentasArs.data ?? [])),
+    [cuentasArs.data],
   )
   const bestDolarVenta = useMemo(() => bestAsk(comparaUsd.data ?? []), [comparaUsd.data])
   const bestPfTna = bestPf?.tnaClientes ?? bestPf?.tnaBest ?? null
@@ -821,7 +822,7 @@ export function OverviewPage() {
         </DashboardSection>
         <DashboardSection
           title="Ahorro"
-          description="Dónde conviene poner los pesos hoy: plazo fijo, billetera o el dólar más barato."
+          description="Dónde conviene poner los pesos hoy: plazo fijo, cuenta remunerada o el dólar más barato."
           icon={PiggyBank}
           tone="savings"
         >
@@ -846,17 +847,24 @@ export function OverviewPage() {
               </DashboardCell>
               <DashboardCell span={4}>
                 <KpiSlot
-                  label="Mejor billetera ARS"
-                  loading={rendimientos.isLoading}
-                  error={rendimientos.isError}
-                  value={bestWallet?.apy}
-                  unit="% APY"
-                  footer={bestWallet?.entidad ?? '—'}
-                  footerTitle={bestWallet?.entidad}
+                  label="Mejor cuenta / billetera"
+                  panelKey="mejor-billetera-ars"
+                  loading={cuentasArs.isLoading}
+                  error={cuentasArs.isError}
+                  value={bestCuenta?.tnaPercent}
+                  unit="% TNA"
+                  footer={cuentaKpiFooter(bestCuenta)}
+                  footerTitle={
+                    bestCuenta
+                      ? [cuentaKpiFooter(bestCuenta), bestCuenta.condicionesCorto]
+                          .filter(Boolean)
+                          .join(' · ')
+                      : undefined
+                  }
                   sources={[
                     {
-                      name: AHORRO_SOURCES.rendimientos.agency,
-                      url: AHORRO_SOURCES.rendimientos.url,
+                      name: AHORRO_SOURCES.cuentasArs.agency,
+                      url: AHORRO_SOURCES.cuentasArs.url,
                     },
                   ]}
                 />

@@ -40,6 +40,7 @@ const ARGENTINA_DATOS_ROUTES: Array<{ match: RegExp; operationId: string }> = [
   { match: /^\/v1\/finanzas\/cuentas-remuneradas-usd\/?$/, operationId: 'get-finanzas-cuentas-remuneradas-usd' },
   { match: /^\/v1\/finanzas\/fci\/comparatasas\/?$/, operationId: 'get-finanzas-fci-comparatasas' },
   { match: /^\/v1\/finanzas\/fci\/mercadoDinero\/[^/]+\/?$/, operationId: 'get-finanzas-fci-mercado-dinero-fecha' },
+  { match: /^\/v1\/finanzas\/fci\/otros\/[^/]+\/?$/, operationId: 'get-finanzas-fci-otros-fecha' },
   { match: /^\/v1\/finanzas\/fci\/fondos\/[^/]+\/historico\/?$/, operationId: 'get-finanzas-fci-fondos-nombre-historico' },
   { match: /^\/v1\/finanzas\/fci\/fondos\/[^/]+\/?$/, operationId: 'get-finanzas-fci-fondos-nombre' },
   { match: /^\/v1\/finanzas\/fci\/fondos\/?$/, operationId: 'get-finanzas-fci-fondos' },

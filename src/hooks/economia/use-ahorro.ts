@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import {
+  fetchCuentasRemuneradasArs,
   fetchCuentasRemuneradasUsd,
   fetchFciComparatasas,
   fetchFciHistorico,
@@ -39,6 +40,14 @@ export function useCuentasRemuneradasUsd() {
   return useQuery({
     queryKey: ['economia', 'ahorro', 'cuentas-usd'],
     queryFn: fetchCuentasRemuneradasUsd,
+    staleTime: STALE.daily,
+  })
+}
+
+export function useCuentasRemuneradasArs() {
+  return useQuery({
+    queryKey: ['economia', 'ahorro', 'cuentas-ars'],
+    queryFn: fetchCuentasRemuneradasArs,
     staleTime: STALE.daily,
   })
 }

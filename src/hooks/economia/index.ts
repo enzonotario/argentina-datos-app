@@ -20,6 +20,7 @@ export {
   usePlazoFijoUsd,
   useRendimientos,
   useCuentasRemuneradasUsd,
+  useCuentasRemuneradasArs,
   useFciComparatasas,
   useFciMercadoDinero,
   useFciHistorico,

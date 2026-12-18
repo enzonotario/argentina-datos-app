@@ -3,21 +3,21 @@ import { Link } from '@tanstack/react-router'
 import { GapBarChart, type GapBarItem } from '@/components/charts/GapBarChart'
 import { DashboardPanel } from '@/components/panels/DashboardPanel'
 import {
+  useCuentasRemuneradasArs,
   useFciComparatasas,
   useInflacionInteranual,
   useInflacionMensual,
   usePlazoFijo,
-  useRendimientos,
 } from '@/hooks/economia'
 import { formatDate, formatNumber } from '@/lib/format'
 import {
   AHORRO_ENDPOINTS,
   annualizeMonthlyPercent,
-  bestBilleteraArs,
+  bestCuentaRemuneradaArs,
   bestMoneyMarket,
-  flattenBilleterasArs,
   median,
   moneyMarketArsFunds,
+  toCuentaRemuneradaArsRows,
   toPlazoFijoRows,
 } from '@/services/ahorro'
 import { lastFechaValor } from '@/services/economia'
@@ -60,7 +60,7 @@ function rateItem(
 /** Annualized savings rates against the latest inflation print. */
 export function TasaRealHoyPanel({ actions }: TasaRealHoyPanelProps) {
   const plazoFijoQ = usePlazoFijo()
-  const rendimientosQ = useRendimientos()
+  const cuentasArsQ = useCuentasRemuneradasArs()
   const fciQ = useFciComparatasas()
   const inflacionQ = useInflacionMensual()
   const inflacionYoYQ = useInflacionInteranual()
@@ -73,7 +73,7 @@ export function TasaRealHoyPanel({ actions }: TasaRealHoyPanelProps) {
     const bestTna = cliente.length ? Math.max(...cliente) : null
     const bestRow = pfRows.find((row) => row.tnaClientes === bestTna) ?? null
     const medianTna = median(cliente)
-    const wallet = bestBilleteraArs(flattenBilleterasArs(rendimientosQ.data ?? []))
+    const cuenta = bestCuentaRemuneradaArs(toCuentaRemuneradaArsRows(cuentasArsQ.data ?? []))
     const moneyMarket = bestMoneyMarket(moneyMarketArsFunds(fciQ.data))
     const mmRate = moneyMarket?.rendimientos?.tnaEstimada
     const monthly = lastFechaValor(inflacionQ.data ?? [])
@@ -88,10 +88,11 @@ export function TasaRealHoyPanel({ actions }: TasaRealHoyPanelProps) {
       tea,
     )
     const mid = rateItem('Mediana PF', medianTna, 'Mediana de TNA clientes', tea)
+    // Same treatment as plazo fijo: the TNA is compared as-is against inflation TEA.
     const billetera = rateItem(
-      'Billetera',
-      wallet?.apy ?? null,
-      wallet ? `APY · ${wallet.entidad}` : 'APY',
+      'Cuenta / billetera',
+      cuenta?.tnaPercent ?? null,
+      cuenta ? `TNA · ${cuenta.nombre}` : 'TNA',
       tea,
     )
     const mm = rateItem(
@@ -123,7 +124,7 @@ export function TasaRealHoyPanel({ actions }: TasaRealHoyPanelProps) {
           }
         : null
 
-    const dates = [monthly?.fecha, yoy?.fecha, wallet?.fecha ?? undefined].filter(
+    const dates = [monthly?.fecha, yoy?.fecha, cuenta?.fecha ?? undefined].filter(
       (date): date is string => Boolean(date),
     )
     dates.sort()
@@ -131,13 +132,13 @@ export function TasaRealHoyPanel({ actions }: TasaRealHoyPanelProps) {
     return { items, reference, updatedAt: dates.at(-1) }
   }, [
     plazoFijoQ.data,
-    rendimientosQ.data,
+    cuentasArsQ.data,
     fciQ.data,
     inflacionQ.data,
     inflacionYoYQ.data,
   ])
 
-  const queries = [plazoFijoQ, rendimientosQ, fciQ, inflacionQ, inflacionYoYQ]
+  const queries = [plazoFijoQ, cuentasArsQ, fciQ, inflacionQ, inflacionYoYQ]
   const loading = queries.some((query) => query.isLoading) && model.items.length === 0
   const error =
     model.items.length === 0 && queries.some((query) => query.isError)
@@ -147,7 +148,7 @@ export function TasaRealHoyPanel({ actions }: TasaRealHoyPanelProps) {
   return (
     <DashboardPanel
       title="Tasa real hoy"
-      description="Rendimiento de cada opción frente a la inflación del último mes anualizada (TEA). Verde le gana, rojo pierde; la línea es la interanual. Mezcla TNA y APY: es una aproximación."
+      description="Rendimiento de cada opción frente a la inflación del último mes anualizada (TEA). Verde le gana, rojo pierde; la línea es la interanual. Compara TNA (plazo fijo, cuenta remunerada a la vista, money market) contra TEA: es una aproximación."
       loading={loading}
       error={error}
       empty={!loading && !error && model.items.length === 0}

@@ -131,7 +131,47 @@ export const FciHistoricoSchema = z.object({
 })
 export type FciHistorico = z.infer<typeof FciHistoricoSchema>
 
-/** Flat billetera / cuenta remunerada ARS row (from rendimientos). */
+/**
+ * ARS remunerated account / wallet (`/finanzas/fci/otros/ultimo`).
+ * `tna` / `tea` are ratios (0.25 = 25%); `tope` 0 means no cap.
+ */
+export const CuentaRemuneradaArsSchema = z.object({
+  fondo: z.string(),
+  tna: z.number(),
+  tea: z.number().nullable().optional(),
+  tope: z.number().nullable().optional(),
+  fecha: z.string().nullable().optional(),
+  condiciones: z.string().nullable().optional(),
+  condicionesCorto: z.string().nullable().optional(),
+  plazoMinDias: z.number().nullable().optional(),
+  plazoMaxDias: z.number().nullable().optional(),
+})
+export type CuentaRemuneradaArs = z.infer<typeof CuentaRemuneradaArsSchema>
+
+/** Normalized ARS remunerated account row, rates in percent points. */
+export interface CuentaRemuneradaArsRow {
+  /** Upstream name (e.g. `UALA PLUS 1`). */
+  fondo: string
+  /** Display name (e.g. `Uala Plus 1`). */
+  nombre: string
+  tnaPercent: number
+  teaPercent: number | null
+  /** ARS cap; null when uncapped. */
+  tope: number | null
+  fecha: string | null
+  condiciones: string | null
+  condicionesCorto: string | null
+  plazoMinDias: number
+  plazoMaxDias: number
+  /** Rate requires particular conditions (payroll, business-only, promos…). */
+  condicionesEspeciales: boolean
+  /** Rate not updated within the freshness window of the dataset. */
+  stale: boolean
+  /** Counts for "best": immediate availability, fresh, no special conditions. */
+  eligible: boolean
+}
+
+/** Flat crypto wallet ARS row (from rendimientos, APY). */
 export interface BilleteraArsRow {
   entidad: string
   apy: number

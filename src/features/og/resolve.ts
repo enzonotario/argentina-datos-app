@@ -21,14 +21,15 @@ import { lastChange } from '@/features/overview/lib/overview-stats'
 import { kpiFromBundle } from '@/features/sociedad/lib/display'
 import { toDolarSpreadRows } from '@/features/economia/lib/dolar-spread'
 import {
-  bestBilleteraArs,
+  bestCuentaRemuneradaArs,
   bestMoneyMarket,
   bestPlazoFijo,
+  cuentaKpiFooter,
+  fetchCuentasRemuneradasArs,
   fetchFciComparatasas,
   fetchPlazoFijo,
-  fetchRendimientos,
-  flattenBilleterasArs,
   moneyMarketArsFunds,
+  toCuentaRemuneradaArsRows,
   toPlazoFijoRows,
 } from '@/services/ahorro'
 import {
@@ -469,16 +470,20 @@ async function resolveAhorro(
     }
   }
   if (which === 'billetera') {
-    const raw = await memoFetch('rendimientos', () => fetchRendimientos())
+    const raw = await memoFetch('cuentas-remuneradas-ars', () =>
+      fetchCuentasRemuneradasArs(),
+    )
     if (!raw) return null
-    const best = bestBilleteraArs(flattenBilleterasArs(raw))
-    if (!best || best.apy == null) return null
+    const best = bestCuentaRemuneradaArs(toCuentaRemuneradaArsRows(raw))
+    if (!best) return null
     return {
       kind: 'kpi',
-      label: 'Mejor billetera',
-      valueText: formatNumber(best.apy),
-      unit: '% APY',
-      source: best.entidad,
+      label: 'Mejor cuenta / billetera',
+      valueText: formatNumber(best.tnaPercent),
+      unit: '% TNA',
+      // KPI tiles render `caption`, not `source`: carry the entity there.
+      caption: cuentaKpiFooter(best),
+      source: best.nombre,
     }
   }
   const fci = await memoFetch('fci-comparatasas', () => fetchFciComparatasas())

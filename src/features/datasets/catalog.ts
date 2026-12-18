@@ -4,12 +4,14 @@
  */
 import {
   AHORRO_ENDPOINTS,
+  fetchCuentasRemuneradasArs,
   fetchCuentasRemuneradasUsd,
   fetchFciComparatasas,
   fetchHipotecariosUva,
   fetchPlazoFijo,
   fetchRendimientos,
   rateToPercent,
+  toCuentaRemuneradaArsRows,
   toHipotecarioUvaRows,
   toPlazoFijoRows,
 } from '@/services/ahorro'
@@ -1394,9 +1396,9 @@ export const DATASETS: DatasetDefinition[] = [
   },
   {
     id: 'rendimientos-ars',
-    name: 'Billeteras / cuentas remuneradas ARS',
+    name: 'Billeteras cripto ARS (APY)',
     category: 'Economía',
-    description: 'APY en pesos de billeteras y exchanges (rendimientos)',
+    description: 'APY en pesos de billeteras y exchanges cripto (rendimientos)',
     agency: 'ArgentinaDatos',
     originalSource: 'Exchanges / scrapes ArgentinaDatos',
     endpointUrl: AHORRO_ENDPOINTS.rendimientos,
@@ -1421,6 +1423,32 @@ export const DATASETS: DatasetDefinition[] = [
       }
       return rows
     },
+  },
+  {
+    id: 'cuentas-remuneradas-ars',
+    name: 'Cuentas remuneradas y billeteras ARS',
+    category: 'Economía',
+    description: 'TNA, TEA, tope y condiciones de cuentas remuneradas y billeteras en pesos',
+    agency: 'ArgentinaDatos',
+    originalSource: 'Bancos / billeteras / ArgentinaDatos',
+    endpointUrl: AHORRO_ENDPOINTS.cuentasRemuneradasArs,
+    frequency: 'Diaria',
+    unit: '% TNA',
+    coverage: 'Entidades con tasa ARS publicada',
+    docsUrl: `${DOCS.argentinaDatos}operations/get-finanzas-fci-otros-fecha`,
+    chartable: false,
+    fetcher: async () =>
+      toCuentaRemuneradaArsRows(await fetchCuentasRemuneradasArs()).map((r) => ({
+        fecha: r.fecha ?? new Date().toISOString().slice(0, 10),
+        entidad: r.nombre,
+        tna: r.tnaPercent,
+        tea: r.teaPercent,
+        tope: r.tope,
+        plazoMinDias: r.plazoMinDias,
+        plazoMaxDias: r.plazoMaxDias,
+        condiciones: r.condicionesCorto ?? r.condiciones,
+        condicionesEspeciales: r.condicionesEspeciales,
+      })),
   },
   {
     id: 'cuentas-remuneradas-usd',

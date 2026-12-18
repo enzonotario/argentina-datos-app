@@ -54,7 +54,7 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
   '/datos': ['dataset', 'catalogo'],
   '/economia/inflacion': ['ipc', 'precios'],
   '/economia/tipo-de-cambio': ['dolar', 'blue', 'mep', 'ccl'],
-  '/economia/ahorro': ['plazo fijo', 'tasas', 'billetera'],
+  '/economia/ahorro': ['plazo fijo', 'tasas', 'billetera', 'cuenta remunerada'],
   '/economia/letras': ['lecap', 'boncap'],
   '/economia/riesgo-pais': ['embi', 'rp'],
   '/economia/reservas': ['bcra'],
@@ -166,7 +166,11 @@ function registerBlocks(): SearchEntry[] {
     'Riesgo país',
     'Reservas BCRA',
     'Mejor plazo fijo',
-    'Mejor billetera ARS',
+    {
+      title: 'Mejor cuenta / billetera',
+      panelKey: 'mejor-billetera-ars',
+      keywords: ['cuenta remunerada', 'T+0', 'ARS'],
+    },
     'Mejor dólar (venta)',
     'AL30D',
     'GD30D',
@@ -235,7 +239,11 @@ function registerBlocks(): SearchEntry[] {
   add('card', '/economia/ahorro', 'Ahorro y tasas', [
     'Mejor PF TNA',
     'Mediana PF TNA',
-    'Mejor billetera',
+    {
+      title: 'Mejor cuenta / billetera',
+      panelKey: 'mejor-billetera',
+      keywords: ['cuenta remunerada', 'T+0', 'ARS'],
+    },
     'Mejor money market',
     'Inflación mensual',
     'Mejor hipotecario UVA',
@@ -243,7 +251,12 @@ function registerBlocks(): SearchEntry[] {
   add('panel', '/economia/ahorro', 'Ahorro y tasas', [
     'Tasa real hoy',
     'Plazo fijo por banco',
-    'Billeteras / cuentas remuneradas (ARS)',
+    {
+      title: 'Cuentas remuneradas y billeteras (ARS)',
+      panelKey: 'billeteras-cuentas-remuneradas-ars',
+      keywords: ['cuenta remunerada', 'T+0', 'TNA', 'tope'],
+    },
+    { title: 'Billeteras cripto (APY)', keywords: ['exchange'] },
     'Cuentas remuneradas USD',
     'FCI money market (ARS)',
     'Histórico fondo',
