@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "true",
+  "buildCommand": "true",
+  "outputDirectory": "public",
+  "redirects": [
+    { "source": "/dolares", "destination": "https://dashboard.argentinadatos.com/economia/tipo-de-cambio", "permanent": true },
+    { "source": "/economia", "destination": "https://dashboard.argentinadatos.com/economia", "permanent": true },
+    { "source": "/diputados", "destination": "https://dashboard.argentinadatos.com/gobierno/diputados", "permanent": true },
+    { "source": "/senadores/composicion", "destination": "https://dashboard.argentinadatos.com/gobierno/senadores", "permanent": true },
+    { "source": "/senadores/votaciones", "destination": "https://dashboard.argentinadatos.com/gobierno/votaciones", "permanent": true },
+    { "source": "/senadores", "destination": "https://dashboard.argentinadatos.com/gobierno/senadores", "permanent": true },
+    { "source": "/:path*", "destination": "https://dashboard.argentinadatos.com/", "permanent": true }
+  ]
+}
