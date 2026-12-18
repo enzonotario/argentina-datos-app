@@ -3,7 +3,17 @@ import { getRouteApi } from '@tanstack/react-router'
 import { EmbedModeProvider, useEmbedMode } from '@/features/embed/EmbedModeContext'
 import { PanelKeyProvider } from '@/features/embed/PanelKeyContext'
 import { resolveEmbedPage } from '@/features/embed/page-loaders'
+import { trackPageView } from '@/lib/analytics'
 import { applyTheme, getSystemTheme, type Theme } from '@/lib/theme'
+
+/** Host of the page embedding the widget (iframe referrer), when available. */
+function referrerHost(): string {
+  try {
+    return document.referrer ? new URL(document.referrer).host : '(direct)'
+  } catch {
+    return '(unknown)'
+  }
+}
 
 const routeApi = getRouteApi('/embed')
 
@@ -66,6 +76,19 @@ function EmbedShell({ path, panel }: { path: string; panel: string }) {
     const t = window.setTimeout(() => setGaveUp(true), NOT_FOUND_MS)
     return () => window.clearTimeout(t)
   }, [])
+
+  useEffect(() => {
+    trackPageView({
+      pathname: '/embed',
+      title: `Widget ${panel} · ArgentinaDatos Dashboard`,
+      extra: {
+        page_section: 'embed',
+        embed_path: path,
+        embed_panel: panel,
+        embed_host: referrerHost(),
+      },
+    })
+  }, [path, panel])
 
   if (!Page) {
     return <EmbedNotFound />

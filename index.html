@@ -9,13 +9,13 @@
       content="Dashboard de datos públicos de Argentina: economía, mercados, gobierno, sociedad y territorio."
     />
     <title>ArgentinaDatos Dashboard</title>
-    <!-- Google Analytics (same property as the former Observable app). SPA navigations are tracked by GA4 enhanced measurement (history events). -->
+    <!-- Google Analytics (same property as the former Observable app). Page views are sent by the app (src/lib/analytics.ts) after the route title is set. -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-1L68FF7X3Y"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag() { dataLayer.push(arguments); }
       gtag('js', new Date());
-      gtag('config', 'G-1L68FF7X3Y');
+      gtag('config', 'G-1L68FF7X3Y', { send_page_view: false });
     </script>
   </head>
   <body>
