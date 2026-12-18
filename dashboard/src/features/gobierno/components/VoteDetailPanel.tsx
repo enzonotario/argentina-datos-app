@@ -3,7 +3,17 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { DashboardPanel } from '@/components/panels/DashboardPanel'
 import { DashboardTable } from '@/components/tables/DashboardTable'
 import { Badge } from '@/components/ui/badge'
+import { SenadoVoteCharts } from '@/features/gobierno/components/SenadoVoteCharts'
 import { VoteResultBar } from '@/features/gobierno/components/VoteResultBar'
+import { useChartThemeTokens } from '@/lib/chart-theme'
+import {
+  isDarkTheme,
+  VOTE_KEYS,
+  VOTE_LABELS,
+  voteColor,
+  voteKey,
+  type VoteKey,
+} from '@/features/gobierno/lib/votes'
 import { formatDate } from '@/lib/format'
 import type { ActaVotacion } from '@/types/gobierno'
 
@@ -39,14 +49,23 @@ export function VoteDetailPanel({ acta, sourceName, sourceUrl }: VoteDetailPanel
     [],
   )
 
+  // Re-render swatches when the theme flips.
+  const { tick } = useChartThemeTokens()
   const breakdown = useMemo(() => {
-    if (!acta) return [] as Array<[string, number]>
-    const counts = new Map<string, number>()
+    void tick
+    if (!acta) return [] as Array<{ key: VoteKey; count: number; color: string }>
+    const counts = new Map<VoteKey, number>()
     for (const v of acta.votos) {
-      counts.set(v.voto, (counts.get(v.voto) ?? 0) + 1)
+      const key = voteKey(v.voto)
+      counts.set(key, (counts.get(key) ?? 0) + 1)
     }
-    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])
-  }, [acta])
+    const dark = isDarkTheme()
+    return VOTE_KEYS.filter((k) => counts.has(k)).map((key) => ({
+      key,
+      count: counts.get(key) ?? 0,
+      color: voteColor(key, dark),
+    }))
+  }, [acta, tick])
 
   if (!acta) {
     return (
@@ -85,14 +104,25 @@ export function VoteDetailPanel({ acta, sourceName, sourceUrl }: VoteDetailPanel
             showLabels
           />
         </div>
-        <div className="text-muted-foreground flex flex-wrap gap-2 font-mono text-[10px]">
-          {breakdown.map(([voto, n]) => (
-            <span key={voto}>
-              {voto}: {n}
-            </span>
+        <ul className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px]">
+          {breakdown.map(({ key, count, color }) => (
+            <li key={key} className="flex items-center gap-1.5">
+              <span
+                className="size-2 shrink-0 rounded-sm"
+                style={{ backgroundColor: color }}
+                aria-hidden
+              />
+              {VOTE_LABELS[key]}
+              <span className="text-foreground tabular-nums">{count}</span>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
+      {acta.camara === 'senado' && acta.votos.length > 0 ? (
+        <div className="@container">
+          <SenadoVoteCharts acta={acta} />
+        </div>
+      ) : null}
       {acta.votos.length > 0 ? (
         <div className="max-h-72 overflow-auto">
           <DashboardTable
