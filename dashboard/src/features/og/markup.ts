@@ -335,6 +335,23 @@ function tilesBody(meta: OgPageMeta, accent: string, tiles: OgTile[]): string {
   </div>`
 }
 
+/**
+ * Domain styled like the brand line: `dashboard` in the accent color,
+ * `argentinadatos` in the foreground and the dots/TLD muted. It sits on the
+ * right because X/Twitter overlays the page title on the bottom-left corner.
+ */
+function renderHost(host: string, accent: string): string {
+  const colors = [accent, FG]
+  return host
+    .split('.')
+    .map((part, i) => {
+      const color = colors[i] ?? MUTED
+      const weight = i < colors.length ? 600 : 400
+      return `<span style="color:${color};font-weight:${weight}">${escapeHtml(part)}</span>`
+    })
+    .join(`<span style="color:${MUTED}">.</span>`)
+}
+
 /** Full OG HTML string for Takumi (1200×630). */
 export function renderOgMarkup(
   meta: OgPageMeta,
@@ -349,15 +366,17 @@ export function renderOgMarkup(
 
   return `
 <div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:40px 48px;background:radial-gradient(circle at 0% 0%, ${withAlpha(options.accent, 0.16)} 0%, rgba(243,243,241,0) 42%), radial-gradient(circle at 100% 0%, rgba(139,92,246,0.1) 0%, rgba(243,243,241,0) 38%), radial-gradient(circle at 85% 110%, rgba(6,182,212,0.1) 0%, rgba(243,243,241,0) 45%), #f3f3f1;color:${FG};font-family:'IBM Plex Sans'">
-  <div style="display:flex;align-items:center;gap:12px;font-family:'IBM Plex Mono';font-size:20px;letter-spacing:3px;text-transform:uppercase;color:${MUTED}">
-    <div style="width:12px;height:12px;border-radius:9999px;background:${options.accent}"></div>
-    <span style="color:${FG};font-weight:600">ArgentinaDatos</span>
-    <span style="color:${options.accent};font-weight:600">Dashboard</span>
+  <div style="display:flex;justify-content:space-between;align-items:center;font-family:'IBM Plex Mono';text-transform:uppercase;color:${MUTED}">
+    <div style="display:flex;align-items:center;gap:12px;font-size:20px;letter-spacing:3px">
+      <div style="width:12px;height:12px;border-radius:9999px;background:${options.accent}"></div>
+      <span style="color:${FG};font-weight:600">ArgentinaDatos</span>
+      <span style="color:${options.accent};font-weight:600">Dashboard</span>
+    </div>
+    <span style="font-size:16px;letter-spacing:1px">Datos al ${escapeHtml(options.buildDateLabel)}</span>
   </div>
   ${body}
-  <div style="display:flex;justify-content:space-between;align-items:center;font-family:'IBM Plex Mono';font-size:18px;color:${MUTED};border-top:1px solid ${BORDER};padding-top:16px;margin-top:12px">
-    <span>${escapeHtml(host)}</span>
-    <span>Datos al ${escapeHtml(options.buildDateLabel)}</span>
+  <div style="display:flex;justify-content:flex-end;align-items:center;font-family:'IBM Plex Mono';font-size:18px;letter-spacing:3px;text-transform:uppercase;color:${MUTED};border-top:1px solid ${BORDER};padding-top:16px;margin-top:12px">
+    ${renderHost(host, options.accent)}
   </div>
 </div>`
 }
