@@ -335,23 +335,6 @@ function tilesBody(meta: OgPageMeta, accent: string, tiles: OgTile[]): string {
   </div>`
 }
 
-/**
- * Domain styled like the brand line: `dashboard` in the accent color,
- * `argentinadatos` in the foreground and the dots/TLD muted. It sits on the
- * right because X/Twitter overlays the page title on the bottom-left corner.
- */
-function renderHost(host: string, accent: string): string {
-  const colors = [accent, FG]
-  return host
-    .split('.')
-    .map((part, i) => {
-      const color = colors[i] ?? MUTED
-      const weight = i < colors.length ? 600 : 400
-      return `<span style="color:${color};font-weight:${weight}">${escapeHtml(part)}</span>`
-    })
-    .join(`<span style="color:${MUTED}">.</span>`)
-}
-
 /** Full OG HTML string for Takumi (1200×630). */
 export function renderOgMarkup(
   meta: OgPageMeta,
@@ -376,7 +359,7 @@ export function renderOgMarkup(
   </div>
   ${body}
   <div style="display:flex;justify-content:flex-end;align-items:center;font-family:'IBM Plex Mono';font-size:18px;letter-spacing:3px;text-transform:uppercase;color:${MUTED};border-top:1px solid ${BORDER};padding-top:16px;margin-top:12px">
-    ${renderHost(host, options.accent)}
+    <span style="color:${FG};font-weight:600">${escapeHtml(host)}</span>
   </div>
 </div>`
 }
