@@ -5,6 +5,7 @@
   "buildCommand": "true",
   "outputDirectory": "public",
   "redirects": [
+    { "source": "/", "destination": "https://dashboard.argentinadatos.com/", "permanent": true },
     { "source": "/dolares", "destination": "https://dashboard.argentinadatos.com/economia/tipo-de-cambio", "permanent": true },
     { "source": "/economia", "destination": "https://dashboard.argentinadatos.com/economia", "permanent": true },
     { "source": "/diputados", "destination": "https://dashboard.argentinadatos.com/gobierno/diputados", "permanent": true },
