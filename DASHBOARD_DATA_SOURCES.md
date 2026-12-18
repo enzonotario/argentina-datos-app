@@ -249,7 +249,7 @@ Página: `/gobierno/ingresos-gastos`. Dataset IMIG mensual (`452.2_*` / `452.3_*
 | Pensiones no contributivas | gasto | `452.2_PENSIONES_VAS_0_T_26_164` |
 | Universidades | gasto | `452.2_OTROS_CORRDES_0_T_45_79` |
 
-**Totales hoja (para residuales y check):** hojas de ingreso listadas en `IMIG_INGRESO_LEAF_KEYS` y de gasto en `IMIG_GASTO_LEAF_KEYS` (`dashboard/src/services/ingresos-gastos.ts`). Constante de filas UI: `FISCAL_FLOW_ROWS`.
+**Totales hoja (para residuales y check):** hojas de ingreso listadas en `IMIG_INGRESO_LEAF_KEYS` y de gasto en `IMIG_GASTO_LEAF_KEYS` (`src/services/ingresos-gastos.ts`). Constante de filas UI: `FISCAL_FLOW_ROWS`.
 
 **Filas omitidas:** ninguna; AUH no tiene serie IMIG separada (va dentro de asignaciones).
 
@@ -259,7 +259,7 @@ Página: `/gobierno/ingresos-gastos`. Dataset IMIG mensual (`452.2_*` / `452.3_*
 
 Shareable iframes live at `/embed?path=<page>&panel=<panelKey>&theme=…` (no app chrome).
 
-- **`path`**: page pathname that hosts the panel (`/`, `/economia`, `/gobierno/ingresos-gastos`, …). Resolved via `dashboard/src/features/embed/page-loaders.tsx` (mirrors feature routes — not a per-panel registry).
+- **`path`**: page pathname that hosts the panel (`/`, `/economia`, `/gobierno/ingresos-gastos`, …). Resolved via `src/features/embed/page-loaders.tsx` (mirrors feature routes — not a per-panel registry).
 - **`panel`**: stable panel key. Default = slug of the panel/card title (accents stripped). If two panels on the same page would share a slug, set an explicit `panelKey` prop on `DashboardPanel` / `MetricCard`.
 - **`theme`**: `light` | `dark` | `auto` (default auto / `prefers-color-scheme`).
 

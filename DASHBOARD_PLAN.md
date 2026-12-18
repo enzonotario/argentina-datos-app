@@ -1,10 +1,10 @@
 # ArgentinaDatos Dashboard — PLAN
 
-New experimental app living in `dashboard/` (React + Vite). The existing Observable Framework site at the repo root stays untouched.
+React + Vite app at the repo root. It replaced the former Observable Framework site.
 
 ## Goal
 
-`app.argentinadatos.com`: an interactive dashboard for Argentine public data. Multiple panels, compact tables, indicators, historical charts and comparisons on one screen. Not a dataset catalog, not a generic card dashboard.
+`dashboard.argentinadatos.com`: an interactive dashboard for Argentine public data. Multiple panels, compact tables, indicators, historical charts and comparisons on one screen. Not a dataset catalog, not a generic card dashboard.
 
 - Centralize Argentine public information (economic, political, social).
 - Historical + current data, clear original sources, downloadable.
@@ -65,7 +65,7 @@ Start with panels that have reliable data sources. Never invent values.
 ## Data architecture
 
 ```
-dashboard/src/
+src/
 ├── app/          router.tsx, providers.tsx, query-client.ts
 ├── components/   ui/ (shadcn generated) + layout/ dashboard/ panels/ metrics/ charts/ tables/ metadata/
 ├── features/     overview/ economia/ gobierno/ sociedad/ territorio/ datasets/

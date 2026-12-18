@@ -1,59 +1,20 @@
-# Argentina Datos
+# ArgentinaDatos Dashboard
 
-Visualizaciones de datos de Argentina, utilizando [Observable](https://observablehq.com/), con datos de [ArgentinaDatos API](https://argentinadatos.com/).
-
-## Desarrollo
-
-### Requisitos
-
-- Node.js >= 20.6
-
-### Instalación
+React + Vite app for [dashboard.argentinadatos.com](https://dashboard.argentinadatos.com). See [`DASHBOARD_PLAN.md`](DASHBOARD_PLAN.md).
 
 ```bash
-npm install
+pnpm install
+pnpm dev
+pnpm build
+pnpm lint
 ```
 
-### Comandos disponibles
+## Widgets
 
-```bash
-# Iniciar servidor de desarrollo
-npm run dev
+Embeddable panels: `/embed/{id}?theme=light|dark|auto&range=…` (no top nav). See **Widgets** in [`DASHBOARD_DATA_SOURCES.md`](DASHBOARD_DATA_SOURCES.md). Registry: `src/features/embed/registry.tsx`. No `X-Frame-Options` / `frame-ancestors` in Vite or `nginx.conf` — iframes are allowed.
 
-# Construir el proyecto
-npm run build
+## Deploy
 
-# Desplegar el proyecto
-npm run deploy
-```
+Static build (`pnpm build` prerenders every route and its OG image) served by nginx (`Dockerfile`, `nginx.conf`) on Coolify.
 
-## Formateo de código
-
-Este proyecto utiliza [Biome](https://biomejs.dev/) para formatear y lintear el código. Biome es un formateador y linter rápido y configurable para JavaScript y TypeScript.
-
-### Comandos para formateo de código
-
-```bash
-# Formatear todos los archivos
-npm run format
-
-# Verificar si los archivos están formateados correctamente
-npm run format:check
-
-# Ejecutar el linter
-npm run lint
-
-# Ejecutar linter y formateador, aplicando correcciones
-npm run check
-```
-
-### Configuración de Biome
-
-La configuración de Biome se encuentra en el archivo `biome.json` en la raíz del proyecto. Incluye:
-
-- Formateo de código con espacios (2 espacios por nivel de indentación)
-- Longitud máxima de línea: 100 caracteres
-- Organización automática de importaciones
-- Reglas de linting recomendadas
-
-Para más información sobre Biome, consulta la [documentación oficial](https://biomejs.dev/).
+`vercel.json` only keeps the legacy `app.argentinadatos.com` project redirecting to this site.
