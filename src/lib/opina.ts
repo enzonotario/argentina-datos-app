@@ -11,6 +11,7 @@ import { useRouterState } from '@tanstack/react-router'
 const OPINA_URL = 'https://opina.enzonotario.me'
 const OPINA_PUBLIC_KEY = 'pk_d90xm1as7ri00bxt'
 export const OPINA_CSAT_SURVEY_ID = 'srv_e15mwxh7nhnmsw4b'
+export const OPINA_PAGE_FEEDBACK_SURVEY_ID = 'srv_q959yvtlfcqz84xl'
 
 const SITE = 'dashboard'
 const MIN_DISTINCT_PATHS = 3
