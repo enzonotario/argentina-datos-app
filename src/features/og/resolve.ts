@@ -4,6 +4,8 @@ import {
   formatCompact,
   formatMillionScale,
   formatNumber,
+  formatPp,
+  formatProbability,
 } from '@/lib/format'
 import { memoFetch } from '@/features/og/cache'
 import { specsForRoute } from '@/features/og/og-specs'
@@ -84,6 +86,14 @@ import {
   numericPoints,
 } from '@/services/sociedad'
 import { buildRanking, fetchProvinciasConPoblacion } from '@/services/territorio'
+import {
+  changePpOverDays,
+  fetchArgentinaEvents,
+  fetchPriceHistory,
+  findElectionEvent,
+  toOptions,
+  topOptions,
+} from '@/services/polymarket'
 import type { DolarCasa } from '@/types/economia'
 import type { BloqueCount } from '@/types/gobierno'
 
@@ -976,6 +986,53 @@ async function resolveDatasetsCount(kind: 'kpi' | 'bars'): Promise<OgTile | null
   }
 }
 
+async function resolveElecciones(
+  which: 'bars' | 1 | 2 | 3,
+): Promise<OgTile | null> {
+  const events = await memoFetch('polymarket-events', () => fetchArgentinaEvents())
+  const election = events ? findElectionEvent(events) : null
+  if (!election) return null
+  const options = topOptions(toOptions(election), { max: 6 })
+  if (!options.length) return null
+
+  if (which === 'bars') {
+    return {
+      kind: 'bars',
+      label: 'Ganador presidencial 2027',
+      unit: '%',
+      items: options.map((o, i) => ({
+        label: o.label.length > 18 ? `${o.label.slice(0, 16)}…` : o.label,
+        value: o.probability * 100,
+        note: formatProbability(o.probability),
+        highlight: i === 0,
+      })),
+      source: 'Polymarket',
+    }
+  }
+
+  const option = options[which - 1]
+  if (!option) return null
+  const history = option.tokenId
+    ? await memoFetch(`polymarket-history:${option.tokenId}`, () =>
+        fetchPriceHistory(option.tokenId!),
+      )
+    : null
+  const change = history ? changePpOverDays(history, option.probability, 7) : null
+  return {
+    kind: 'kpi',
+    label: `${which}.º · ${option.label}`,
+    valueText: formatNumber(option.probability * 100, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }),
+    unit: '%',
+    changeText: change == null ? undefined : `${formatPp(change)} · 7d`,
+    changeTone: toneFromChange(change == null ? null : Math.round(change * 10) / 10),
+    caption: 'Probabilidad de ganar (Polymarket)',
+    source: 'Polymarket',
+  }
+}
+
 async function resolveMetric(
   metric: OgMetricId,
   kind: OgTileSpec['kind'],
@@ -1091,6 +1148,14 @@ async function resolveMetric(
         return resolveProvincias(kind === 'bars' ? 'bars' : 'kpi')
       case 'datasets-count':
         return resolveDatasetsCount(kind === 'bars' ? 'bars' : 'kpi')
+      case 'elecciones-ganador':
+        return resolveElecciones('bars')
+      case 'elecciones-candidato-1':
+        return resolveElecciones(1)
+      case 'elecciones-candidato-2':
+        return resolveElecciones(2)
+      case 'elecciones-candidato-3':
+        return resolveElecciones(3)
       default:
         return null
     }

@@ -87,6 +87,12 @@ export const OG_SPECS: Record<string, readonly OgTileSpec[]> = {
   '/gobierno/ingresos-gastos': [
     { kind: 'sparkline', metric: 'fiscal-primario', points: 24 },
   ],
+  '/gobierno/elecciones': [
+    { kind: 'bars', metric: 'elecciones-ganador' },
+    { kind: 'kpi', metric: 'elecciones-candidato-1' },
+    { kind: 'kpi', metric: 'elecciones-candidato-2' },
+    { kind: 'kpi', metric: 'elecciones-candidato-3' },
+  ],
 
   '/sociedad': [
     { kind: 'sparkline', metric: 'desempleo', points: 24 },

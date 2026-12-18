@@ -69,6 +69,16 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
   '/gobierno/votaciones': ['actas'],
   '/gobierno/presupuesto': ['fiscal'],
   '/gobierno/ingresos-gastos': ['fiscal', 'imig'],
+  '/gobierno/elecciones': [
+    'elecciones',
+    '2027',
+    'polymarket',
+    'predicciones',
+    'milei',
+    'kicillof',
+    'apuestas',
+    'presidente',
+  ],
   '/sociedad/empleo': ['desempleo', 'desocupacion', 'trabajo'],
   '/sociedad/pobreza': ['indigencia'],
   '/sociedad/poblacion': ['habitantes'],
@@ -332,6 +342,11 @@ function registerBlocks(): SearchEntry[] {
     'Bloque mayoritario · Diputados',
     'Bloque mayoritario · Senado',
     { title: 'Votaciones', panelKey: 'votaciones-anio', keywords: ['actas'] },
+    {
+      title: 'Elecciones 2027 · Polymarket',
+      panelKey: 'elecciones-2027-polymarket',
+      keywords: ['predicciones', 'apuestas', 'milei', 'kicillof', 'presidente'],
+    },
     'Resultado primario · último mes',
   ])
   add('panel', '/gobierno', 'Gobierno', [
@@ -377,6 +392,36 @@ function registerBlocks(): SearchEntry[] {
     'Metadatos de fuente',
   ])
   add('panel', '/gobierno/ingresos-gastos', 'Ingresos/gastos', ['Flujo fiscal'])
+  const ELECCIONES_KEYWORDS = ['polymarket', 'predicciones', 'apuestas', 'milei', 'kicillof']
+  add('card', '/gobierno/elecciones', 'Elecciones 2027', [
+    {
+      title: 'Favorito · Presidente 2027',
+      panelKey: 'elecciones-candidato-1',
+      keywords: [...ELECCIONES_KEYWORDS, 'candidato'],
+    },
+    {
+      title: '2.º candidato · Presidente 2027',
+      panelKey: 'elecciones-candidato-2',
+      keywords: ['polymarket', 'kicillof', 'candidato'],
+    },
+  ])
+  add('panel', '/gobierno/elecciones', 'Elecciones 2027', [
+    {
+      title: 'Ganador presidencial 2027',
+      panelKey: 'elecciones-probabilidades',
+      keywords: ELECCIONES_KEYWORDS,
+    },
+    {
+      title: 'Evolución de las probabilidades',
+      panelKey: 'elecciones-evolucion',
+      keywords: ELECCIONES_KEYWORDS,
+    },
+    {
+      title: 'Otros mercados sobre Argentina',
+      panelKey: 'elecciones-otros-mercados',
+      keywords: ['polymarket', 'predicciones', 'apuestas', 'dolarizacion', 'inflacion'],
+    },
+  ])
 
   add('card', '/sociedad', 'Sociedad', [
     'Desocupación',

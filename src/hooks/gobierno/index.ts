@@ -9,3 +9,5 @@ export {
 export { useResultadoFiscal } from './useResultadoFiscal'
 export { useIngresosGastos } from './useIngresosGastos'
 export { useEventosPresidenciales, usePresidentes } from './usePresidentes'
+export { usePolymarketArgentina, usePolymarketHistories } from './usePolymarket'
+export type { OptionHistory } from './usePolymarket'

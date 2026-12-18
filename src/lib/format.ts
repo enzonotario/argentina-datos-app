@@ -142,3 +142,17 @@ export function formatDateTime(value: string | Date): string {
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 }
+
+/** Probability (0–1) as an es-AR percentage with one decimal: "56,5 %". */
+export function formatProbability(value: number): string {
+  if (!Number.isFinite(value)) return '—'
+  return `${formatNumber(value * 100, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`
+}
+
+/** Change in percentage points: "+2,1 pp", "-0,5 pp", "0,0 pp". */
+export function formatPp(value: number): string {
+  if (!Number.isFinite(value)) return '—'
+  const rounded = Math.round(value * 10) / 10
+  const sign = rounded > 0 ? '+' : ''
+  return `${sign}${formatNumber(rounded, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} pp`
+}

@@ -154,6 +154,13 @@ const PAGE_DEFS: PageDef[] = [
       })),
   },
   {
+    path: '/gobierno/elecciones',
+    load: () =>
+      import('@/features/gobierno/EleccionesPage').then((m) => ({
+        default: m.EleccionesPage,
+      })),
+  },
+  {
     path: '/sociedad',
     load: () =>
       import('@/features/sociedad/SociedadDashboardPage').then((m) => ({

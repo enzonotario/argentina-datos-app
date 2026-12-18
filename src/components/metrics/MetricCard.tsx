@@ -33,6 +33,8 @@ interface MetricCardProps {
   /** Absolute change shown next to `change` (e.g. riesgo país in pb). */
   changePoints?: number
   changePointsUnit?: string
+  /** Suffix for `change` itself (e.g. `pp` with `changeAsPercent={false}`). */
+  changeSuffix?: string
   /** Down is good (e.g. riesgo país): swap positive/negative colors. */
   changeInvert?: boolean
   sparkline?: SparkPoint[]
@@ -65,6 +67,7 @@ export function MetricCard({
   changeAsRatio = false,
   changePoints,
   changePointsUnit = 'pb',
+  changeSuffix,
   changeInvert = false,
   sparkline,
   footer,
@@ -165,6 +168,7 @@ export function MetricCard({
               asPercent={changeAsPercent}
               asRatio={changeAsRatio}
               invert={changeInvert}
+              suffix={changeSuffix}
             />
           </div>
         ) : null}

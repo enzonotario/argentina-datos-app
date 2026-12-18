@@ -107,6 +107,10 @@ export type OgMetricId =
   | 'poblacion'
   | 'provincias-top'
   | 'datasets-count'
+  | 'elecciones-ganador'
+  | 'elecciones-candidato-1'
+  | 'elecciones-candidato-2'
+  | 'elecciones-candidato-3'
 
 export type OgTileSpec =
   | { kind: 'kpi'; metric: OgMetricId }

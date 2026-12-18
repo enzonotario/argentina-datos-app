@@ -27,6 +27,10 @@ interface TimeSeriesChartProps {
   showLegend?: boolean
   /** Override axis/tooltip number formatting (e.g. formatMillionScale). */
   formatValue?: (value: number) => string
+  /** X axis = union of every series' dates (default: dates of the first series). */
+  unionDates?: boolean
+  /** Fixed Y axis minimum (default: auto-scaled). */
+  yMin?: number
 }
 
 export function TimeSeriesChart({
@@ -35,6 +39,8 @@ export function TimeSeriesChart({
   height = 220,
   showLegend = true,
   formatValue,
+  unionDates = false,
+  yMin,
 }: TimeSeriesChartProps) {
   const tokens = useChartThemeTokens()
 
@@ -49,9 +55,11 @@ export function TimeSeriesChart({
       tokens.chart4,
       tokens.chart5,
     ]
-    const categories =
-      series[0]?.data.map((p) => p.date) ??
+    const allDates = () =>
       Array.from(new Set(series.flatMap((s) => s.data.map((p) => p.date)))).sort()
+    const categories = unionDates
+      ? allDates()
+      : (series[0]?.data.map((p) => p.date) ?? allDates())
 
     return {
       animation: false,
@@ -104,7 +112,8 @@ export function TimeSeriesChart({
       },
       yAxis: {
         type: 'value',
-        scale: true,
+        scale: yMin == null,
+        min: yMin,
         splitLine: { lineStyle: { color: tokens.border, type: 'dashed', opacity: 0.6 } },
         axisLabel: {
           color: tokens.muted,
@@ -161,7 +170,7 @@ export function TimeSeriesChart({
         }
       }),
     }
-  }, [series, showLegend, tokens, formatValue])
+  }, [series, showLegend, tokens, formatValue, unionDates, yMin])
 
   return (
     <div className={cn('w-full', className)} style={{ height }}>

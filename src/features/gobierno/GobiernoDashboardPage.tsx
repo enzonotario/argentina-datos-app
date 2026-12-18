@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Landmark, Scale } from 'lucide-react'
 import {
@@ -16,6 +17,8 @@ import { ParliamentChart } from '@/features/gobierno/components/ParliamentChart'
 import { VotesTable } from '@/features/gobierno/components/VotesTable'
 import {
   useDiputadosBloques,
+  usePolymarketArgentina,
+  usePolymarketHistories,
   usePresidentes,
   useResultadoFiscal,
   useSenadoBloques,
@@ -23,7 +26,13 @@ import {
 } from '@/hooks/gobierno'
 import { formatCompact, formatDate } from '@/lib/format'
 import { GOBIERNO_SOURCES, joinBloqueNames, topBloques } from '@/services/gobierno'
+import {
+  changePpOverDays,
+  ELECTION_EVENT_SLUG,
+  polymarketSource,
+} from '@/services/polymarket'
 import type { BloqueCount } from '@/types/gobierno'
+import type { PolymarketOption } from '@/types/polymarket'
 
 export function GobiernoDashboardPage() {
   const year = new Date().getFullYear()
@@ -32,6 +41,7 @@ export function GobiernoDashboardPage() {
   const votos = useUltimasVotaciones(15, year)
   const fiscal = useResultadoFiscal()
   const presidentes = usePresidentes()
+  const polymarket = usePolymarketArgentina()
 
   const topDip = topBloques(dipBloques.data?.bloques ?? [])
   const topSen = topBloques(senBloques.data?.bloques ?? [])
@@ -87,7 +97,7 @@ export function GobiernoDashboardPage() {
         >
           <DashboardGrid>
             <DashboardRow height={KPI_ROW_HEIGHT}>
-              <DashboardCell span={4}>
+              <DashboardCell span={3}>
                 <TopBloqueCard
                   chamber="Diputados"
                   panelKey="bloque-mayoritario-diputados"
@@ -97,7 +107,7 @@ export function GobiernoDashboardPage() {
                   source={GOBIERNO_SOURCES.diputados}
                 />
               </DashboardCell>
-              <DashboardCell span={4}>
+              <DashboardCell span={3}>
                 <TopBloqueCard
                   chamber="Senado"
                   panelKey="bloque-mayoritario-senado"
@@ -107,7 +117,7 @@ export function GobiernoDashboardPage() {
                   source={GOBIERNO_SOURCES.senado}
                 />
               </DashboardCell>
-              <DashboardCell span={4}>
+              <DashboardCell span={3}>
                 <MetricCard
                   label={`Votaciones ${year}`}
                   panelKey="votaciones-anio"
@@ -125,6 +135,13 @@ export function GobiernoDashboardPage() {
                           : 'Sin datos del año'
                   }
                   sources={[GOBIERNO_SOURCES.votacionesDiputados]}
+                />
+              </DashboardCell>
+              <DashboardCell span={3}>
+                <EleccionesCard
+                  leader={polymarket.options[0] ?? null}
+                  loading={polymarket.isLoading}
+                  error={polymarket.isError}
                 />
               </DashboardCell>
             </DashboardRow>
@@ -291,6 +308,51 @@ export function GobiernoDashboardPage() {
         </DashboardSection>
       </div>
     </div>
+  )
+}
+
+function EleccionesCard({
+  leader,
+  loading,
+  error,
+}: {
+  leader: PolymarketOption | null
+  loading: boolean
+  error: boolean
+}) {
+  const leaderOnly = useMemo(() => (leader ? [leader] : []), [leader])
+  const history = usePolymarketHistories(leaderOnly)
+  const points = history.histories[0]?.points
+  const change = leader && points ? changePpOverDays(points, leader.probability, 7) : null
+
+  return (
+    <MetricCard
+      label="Elecciones 2027 · Polymarket"
+      panelKey="elecciones-2027-polymarket"
+      value={leader ? Math.round(leader.probability * 1000) / 10 : 0}
+      unit="%"
+      change={change == null ? undefined : Math.round(change * 10) / 10}
+      changeAsPercent={false}
+      changeSuffix="pp"
+      footer={
+        error ? (
+          'Error de fuente'
+        ) : leader ? (
+          <Link
+            to="/gobierno/elecciones"
+            className="hover:text-foreground underline decoration-dotted underline-offset-2"
+          >
+            Favorito: {leader.label} · ver más
+          </Link>
+        ) : loading ? (
+          'Cargando…'
+        ) : (
+          'Sin datos'
+        )
+      }
+      footerTitle={leader ? `Favorito: ${leader.label}` : undefined}
+      sources={[polymarketSource(ELECTION_EVENT_SLUG)]}
+    />
   )
 }
 
