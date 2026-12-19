@@ -89,6 +89,15 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
   '/sociedad/poblacion': ['habitantes'],
   '/sociedad/feriados': ['calendario', 'feriado', 'bancario'],
   '/territorio/provincias': ['mapa', 'poblacion'],
+  '/territorio/mapa-fiscal': [
+    'mapa',
+    'fiscal',
+    'provincias',
+    'deficit',
+    'superavit',
+    'hacienda',
+    'ejecucion',
+  ],
   '/territorio/delitos': ['mapa', 'delito', 'snic', 'seguridad', 'crimen'],
 }
 
@@ -625,6 +634,18 @@ function registerBlocks(): SearchEntry[] {
     'Ranking poblacional',
   ])
   add('panel', '/territorio/provincias', 'Provincias', ['Provincias', 'Detalle'])
+  add('panel', '/territorio/mapa-fiscal', 'Mapa fiscal', [
+    {
+      title: 'Mapa fiscal provincial',
+      panelKey: 'mapa-fiscal-provincial',
+      keywords: ['coropleta', 'deficit', 'superavit', 'ingresos', 'gastos'],
+    },
+    {
+      title: 'Ranking provincial',
+      panelKey: 'ranking-fiscal-provincial',
+      keywords: ['ranking'],
+    },
+  ])
   add('card', '/territorio/delitos', 'Delitos', [
     { title: 'Total país', panelKey: 'total-pais-delitos', keywords: ['hechos'] },
     { title: 'Mayor valor', panelKey: 'mayor-valor-delitos' },

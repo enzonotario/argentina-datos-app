@@ -18,6 +18,14 @@ export function createTerritorioRoutes(parent: AnyRoute) {
       'ProvinciasPage',
     ),
   })
+  const mapaFiscal = createRoute({
+    getParentRoute: () => parent,
+    path: '/territorio/mapa-fiscal',
+    component: lazyRouteComponent(
+      () => import('@/features/territorio/MapaFiscalPage'),
+      'MapaFiscalPage',
+    ),
+  })
   const delitos = createRoute({
     getParentRoute: () => parent,
     path: '/territorio/delitos',
@@ -26,5 +34,5 @@ export function createTerritorioRoutes(parent: AnyRoute) {
       'DelitosPage',
     ),
   })
-  return [index, provincias, delitos]
+  return [index, provincias, mapaFiscal, delitos]
 }

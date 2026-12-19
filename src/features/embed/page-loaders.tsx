@@ -245,6 +245,13 @@ const PAGE_DEFS: PageDef[] = [
       })),
   },
   {
+    path: '/territorio/mapa-fiscal',
+    load: () =>
+      import('@/features/territorio/MapaFiscalPage').then((m) => ({
+        default: m.MapaFiscalPage,
+      })),
+  },
+  {
     path: '/territorio/delitos',
     load: () =>
       import('@/features/territorio/DelitosPage').then((m) => ({

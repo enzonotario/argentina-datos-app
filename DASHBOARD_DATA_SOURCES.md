@@ -146,6 +146,10 @@ No `openapi.json` was present in this dashboard worktree.
 | Departments | `https://apis.datos.gob.ar/georef/api/departamentos?provincia={id}&max=N` | Georef AR | Static | — | Yes | `{ departamentos: { id: string; nombre: string; provincia: { id: string; nombre: string } }[] }` |
 | Municipalities | `https://apis.datos.gob.ar/georef/api/municipios?provincia={id}&max=N` | Georef AR | Static | — | Yes | similar |
 | Provincial socio-economic comparisons | Partial: EPH poverty/unemployment by agglomeration series exist in Series API; no single AD “provincias KPI” endpoint | INDEC | Varies | — | Yes (Series) | per-series |
+| Provincial budget execution (index) | `https://api.argentinadatos.com/v1/finanzas/provincias/ejecucion` | Secretaría de Hacienda / AD | Annual | years `2005`–`2026` | Yes | `{ fuente, actualizado, anios: number[], provincias: { id, nombre }[] }` |
+| Provincial budget execution (year) | `https://api.argentinadatos.com/v1/finanzas/provincias/ejecucion/{anio}` | Secretaría de Hacienda, INDEC, BCRA / AD | Annual (YTD if trimestre &lt; 4) | 2025 Q4; 2026 Q2 | Yes | `{ anio, trimestre, unidad: "millones de pesos", cerPromedioAnio, provincias: [{ id, nombre, poblacion, ingresosTotales, …, resultadoFinanciero }] }` (fields may be null) |
+| Provincial budget execution (series) | `https://api.argentinadatos.com/v1/finanzas/provincias/ejecucion/series/{id}` | Secretaría de Hacienda / AD | Annual | 2005–2026 | Yes | `{ id, nombre, fuente, unidad, serie: [{ anio, trimestre, … }] }` |
+| CER daily (ArgentinaDatos) | `https://api.argentinadatos.com/v1/finanzas/indices/cer` | BCRA / AD | Daily | `2026-12-19` | Yes | `{ fecha: string; valor: number }[]` |
 
 ---
 
@@ -155,7 +159,9 @@ From OpenAPI (`docs/public/openapi.json`), all `GET` paths under `https://api.ar
 
 **Cotizaciones:** `/v1/cotizaciones`, `/v1/cotizaciones/{moneda}`, `/v1/cotizaciones/dolares`, `/v1/cotizaciones/dolares/{casa}`, `/v1/cotizaciones/dolares/{casa}/{fecha}`  
 
-**Finanzas índices:** `/v1/finanzas/indices/inflacion`, `inflacionInteranual`, `uva`, `riesgo-pais`, `riesgo-pais/actual`, `riesgo-pais/ultimo`  
+**Finanzas índices:** `/v1/finanzas/indices/inflacion`, `inflacionInteranual`, `uva`, `cer`, `riesgo-pais`, `riesgo-pais/actual`, `riesgo-pais/ultimo`  
+
+**Finanzas provincias:** `/v1/finanzas/provincias/ejecucion`, `/v1/finanzas/provincias/ejecucion/{anio}`, `/v1/finanzas/provincias/ejecucion/series/{id}`  
 
 **Finanzas tasas / crédito / productos:** `tasas/depositos30Dias`, `plazoFijo`, `plazoFijoUsd`, `plazoFijoPrecancelable`, `plazoFijoUvaPagoPeriodico`, `bonos-cer`, `cauciones/ars`, `cauciones/usd`, `creditos/hipotecariosUva`, `prestamosPersonales`, `prestamosPersonalesBcra`, `cuentas-remuneradas-usd`, `rendimientos`, `rendimientos/{entidad}`, `remesas`, `fal`, `criptopesos`, `mcp`, `brokers/comisiones`, `cobros/comisiones`  
 

@@ -1,7 +1,14 @@
 export type ChoroplethScale = 'linear' | 'quantile' | 'log'
 
-/** Named sequential ramps. `greenToRed`: low = better; `redToGreen`: high = better. */
-export type ChoroplethPalette = 'blues' | 'greenToRed' | 'redToGreen'
+/**
+ * Named ramps. Sequential: `blues`, `greenToRed` (low = better), `redToGreen`
+ * (high = better). Diverging: `deficitSurplus` (red negative, green positive).
+ */
+export type ChoroplethPalette =
+  | 'blues'
+  | 'greenToRed'
+  | 'redToGreen'
+  | 'deficitSurplus'
 
 /**
  * Sequential choropleth ramps, low → high.
@@ -20,12 +27,22 @@ const CHOROPLETH_PALETTES: Record<
     light: ['#c5d6a8', '#d4cc70', '#d0a24a', '#c16d40', '#8e3a35'],
     dark: ['#4e7a54', '#9a9442', '#c0943c', '#c2683e', '#c05650'],
   },
+  deficitSurplus: {
+    light: ['#b91c1c', '#f4f4f5', '#15803d'],
+    dark: ['#f87171', '#334155', '#4ade80'],
+  },
 }
 
 export function choroplethPaletteColors(
   palette: ChoroplethPalette,
   isDark: boolean,
 ): string[] {
+  if (palette === 'deficitSurplus') {
+    const ramp = isDark
+      ? CHOROPLETH_PALETTES.deficitSurplus.dark
+      : CHOROPLETH_PALETTES.deficitSurplus.light
+    return [...ramp]
+  }
   const key = palette === 'redToGreen' ? 'greenToRed' : palette
   const ramp = isDark
     ? CHOROPLETH_PALETTES[key].dark

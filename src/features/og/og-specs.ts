@@ -105,6 +105,7 @@ export const OG_SPECS: Record<string, readonly OgTileSpec[]> = {
 
   '/territorio': [{ kind: 'bars', metric: 'provincias-top' }],
   '/territorio/provincias': [{ kind: 'bars', metric: 'provincias-top' }],
+  '/territorio/mapa-fiscal': [{ kind: 'bars', metric: 'provincias-top' }],
   '/territorio/delitos': [{ kind: 'kpi', metric: 'delitos-total' }],
 
   '/datos': [{ kind: 'bars', metric: 'datasets-count' }],

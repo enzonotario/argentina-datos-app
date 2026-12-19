@@ -14,3 +14,10 @@ export {
   useDelitosSerie,
   useDelitosTipos,
 } from '@/hooks/territorio/useDelitos'
+export {
+  useCerIndex,
+  useEjecucionAnio,
+  useEjecucionIndex,
+  useEjecucionSerie,
+  useEjecucionYears,
+} from '@/hooks/territorio/useEjecucionProvincial'

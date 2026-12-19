@@ -52,7 +52,7 @@ export interface ChoroplethMapProps {
   /**
    * Named color ramp from low to high. Defaults to `blues`.
    * `greenToRed` (low = better) and `redToGreen` (high = better) share a
-   * muted green–yellow–red scale.
+   * muted green–yellow–red scale. `deficitSurplus` diverges around zero.
    */
   palette?: ChoroplethPalette
   /** Explicit ramp from low to high. Overrides `palette` when it has ≥ 2 colors. */
@@ -62,6 +62,14 @@ export interface ChoroplethMapProps {
    * Defaults to the feature extent, ignoring latitudes south of -60.
    */
   boundingCoords?: [[number, number], [number, number]]
+  /** Draw province/department labels on the map. Default false. */
+  showLabels?: boolean
+  /** Short names keyed by feature id. Falls back to GeoJSON `nombre`. */
+  labelNames?: Record<string, string>
+  /** Continuous legend end labels. Defaults depend on the palette. */
+  legendEnds?: [string, string]
+  /** Force the color domain to be symmetric around zero. */
+  centerZero?: boolean
 }
 
 const registeredMaps = new Set<string>()
@@ -107,6 +115,10 @@ export function ChoroplethMap({
   palette = 'blues',
   colors,
   boundingCoords,
+  showLabels = false,
+  labelNames,
+  legendEnds,
+  centerZero = false,
 }: ChoroplethMapProps) {
   const geoQuery = useGeoMap(level)
   const tokens = useChartThemeTokens()
@@ -154,13 +166,26 @@ export function ChoroplethMap({
     ensureRegistered(key, geoQuery.data)
     const emptyColor = noDataColor ?? (isDark ? '#334155' : '#e5e7eb')
     const ramp = sequentialColors(isDark, palette, colors)
+    const diverging = centerZero || palette === 'deficitSurplus'
 
     const features = withoutPolarFeatures(geoQuery.data.features)
     const rawValues = features.map((f) => values[f.properties.id] ?? null)
     const domain = colorDomain(rawValues)
     const scaledFinite = domain.finite.map((v) => scaleValue(v, scale))
-    const scaledMin = scaledFinite.length ? Math.min(...scaledFinite) : 0
-    const scaledMax = scaledFinite.length ? Math.max(...scaledFinite) : 1
+    let scaledMin = scaledFinite.length ? Math.min(...scaledFinite) : 0
+    let scaledMax = scaledFinite.length ? Math.max(...scaledFinite) : 1
+    if (diverging && scale === 'linear') {
+      const absValues = domain.finite
+        .map((value) => Math.abs(value))
+        .sort((a, b) => a - b)
+      const p90 =
+        absValues.length === 0
+          ? 1
+          : absValues[Math.min(absValues.length - 1, Math.floor(0.9 * (absValues.length - 1)))]!
+      const absMax = Math.max(p90, 1e-9)
+      scaledMin = -absMax
+      scaledMax = absMax
+    }
 
     const bounds =
       boundingCoords ?? boundingCoordsFromFeatures(features)
@@ -169,17 +194,25 @@ export function ChoroplethMap({
       const id = feature.properties.id
       const raw = values[id]
       const hasValue = raw != null && Number.isFinite(raw)
+      const scaled = hasValue ? scaleValue(raw, scale) : undefined
+      const painted =
+        scaled == null
+          ? undefined
+          : diverging && scale === 'linear'
+            ? Math.max(scaledMin, Math.min(scaledMax, scaled))
+            : scaled
       return {
         name: id,
         id,
-        value: hasValue ? scaleValue(raw, scale) : undefined,
+        value: painted,
         raw: hasValue ? raw : null,
         selected: selectedId === id,
         itemStyle: hasValue ? undefined : { areaColor: emptyColor },
       }
     })
 
-    const usePiecewise = legend === 'piecewise' || scale === 'quantile'
+    const usePiecewise =
+      !diverging && (legend === 'piecewise' || scale === 'quantile')
     const pieces = usePiecewise
       ? piecesFromBreaks(
           scale === 'quantile'
@@ -187,6 +220,9 @@ export function ChoroplethMap({
             : quantileBreaks(scaledFinite.length ? scaledFinite : [0, 1], 5),
         )
       : undefined
+    const legendText =
+      legendEnds ??
+      (diverging ? (['Superávit', 'Déficit'] as [string, string]) : (['Mayor', 'Menor'] as [string, string]))
 
     return {
       animation: false,
@@ -258,7 +294,7 @@ export function ChoroplethMap({
             max: scaledMax === scaledMin ? scaledMin + 1 : scaledMax,
             left: 8,
             bottom: 8,
-            text: ['Mayor', 'Menor'],
+            text: legendText,
             textStyle: {
               color: tokens.muted,
               fontSize: 10,
@@ -289,8 +325,26 @@ export function ChoroplethMap({
             borderColor: isDark ? 'rgba(226, 232, 240, 0.42)' : 'rgba(55, 48, 40, 0.38)',
             borderWidth: level === 'departamentos' ? 0.45 : 0.8,
           },
+          label: {
+            show: showLabels,
+            fontSize: 8,
+            fontFamily: 'IBM Plex Sans, sans-serif',
+            color: isDark ? '#e2e8f0' : '#1f2937',
+            formatter: (params: unknown) => {
+              const p = params as {
+                name?: string
+                data?: { id?: string; raw?: number | null }
+              }
+              const id = p.data?.id ?? p.name ?? ''
+              const short =
+                labelNames?.[id] ?? propertiesById.get(id)?.nombre ?? id
+              const raw = p.data?.raw
+              if (raw == null || !Number.isFinite(raw)) return short
+              return `${short}\n${valueFormatter(raw)}`
+            },
+          },
           emphasis: {
-            label: { show: false },
+            label: { show: showLabels },
             itemStyle: {
               areaColor: tokens.chart3,
               borderColor: tokens.foreground,
@@ -303,7 +357,7 @@ export function ChoroplethMap({
               borderColor: tokens.foreground,
               borderWidth: 1.2,
             },
-            label: { show: false },
+            label: { show: showLabels },
           },
         },
       ],
@@ -321,6 +375,10 @@ export function ChoroplethMap({
     palette,
     colors,
     boundingCoords,
+    showLabels,
+    labelNames,
+    legendEnds,
+    centerZero,
     tokens,
     isDark,
     propertiesById,

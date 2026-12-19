@@ -87,6 +87,12 @@ import {
   provinciaSeriesApiUrl,
   PROVINCIA_POBLACION_SERIES,
 } from '@/services/territorio'
+import {
+  EJECUCION_ENDPOINTS,
+  fetchCer,
+  fetchEjecucionAnio,
+  fetchEjecucionIndex,
+} from '@/services/ejecucion-provincial'
 import { API_BASE_URL, GEOREF_API_URL, SERIES_API_URL, seriesGet } from '@/services/api'
 import type { DolarCasa } from '@/types/economia'
 import type { SeriesBundle } from '@/types/sociedad'
@@ -1058,6 +1064,58 @@ export const DATASETS: DatasetDefinition[] = [
         seriesUrl: p.seriesId ? provinciaSeriesApiUrl(p.seriesId) : '',
       }))
     },
+  },
+  {
+    id: 'ejecucion-provincial',
+    name: 'Ejecución presupuestaria provincial',
+    category: 'Territorio',
+    description:
+      'Ingresos, gastos y resultados de la APNF provincial, último año cerrado',
+    agency: 'ArgentinaDatos',
+    originalSource: 'Secretaría de Hacienda — ejecución presupuestaria provincial (APNF)',
+    endpointUrl: EJECUCION_ENDPOINTS.index,
+    frequency: 'Anual (acumulado trimestral)',
+    unit: 'millones de pesos',
+    coverage: '24 jurisdicciones, desde 2005',
+    docsUrl: DOCS.argentinaDatos,
+    chartable: false,
+    fetcher: async () => {
+      const index = await fetchEjecucionIndex()
+      const last = index.anios[index.anios.length - 1]
+      if (last == null) return []
+      let year = await fetchEjecucionAnio(last)
+      if (year.trimestre < 4) {
+        const previous = index.anios[index.anios.length - 2]
+        if (previous != null) year = await fetchEjecucionAnio(previous)
+      }
+      const fecha = `${year.anio}-12-31`
+      return year.provincias.map((row) => ({
+        fecha,
+        id: row.id,
+        nombre: row.nombre,
+        poblacion: row.poblacion,
+        ingresosTotales: row.ingresosTotales,
+        gastosTotales: row.gastosTotales,
+        resultadoFinanciero: row.resultadoFinanciero,
+        resultadoPrimario: row.resultadoPrimario,
+        resultadoEconomico: row.resultadoEconomico,
+      }))
+    },
+  },
+  {
+    id: 'cer-argentinadatos',
+    name: 'CER (ArgentinaDatos)',
+    category: 'Economía',
+    description: 'Coeficiente de estabilización de referencia — serie diaria',
+    agency: 'ArgentinaDatos',
+    originalSource: 'BCRA — CER',
+    endpointUrl: EJECUCION_ENDPOINTS.cer,
+    frequency: 'Diaria',
+    unit: 'Índice',
+    coverage: 'Serie diaria desde 2002',
+    docsUrl: DOCS.argentinaDatos,
+    chartable: true,
+    fetcher: async () => fromFechaValor(await fetchCer()),
   },
   {
     id: 'bonos-usd',
