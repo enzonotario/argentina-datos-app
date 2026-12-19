@@ -177,4 +177,19 @@
   [data-panel-key][data-panel-focus] {
     box-shadow: inset 0 0 0 2px var(--dashboard-accent);
   }
+
+  /* Hosted embed: height follows content so the parent can size the iframe
+     without a 100vh / min-height feedback loop. */
+  html.embed-hosted,
+  html.embed-hosted body,
+  html.embed-hosted #root {
+    height: auto;
+    min-height: 0;
+  }
+
+  html.embed-hosted,
+  html.embed-hosted body {
+    overflow-x: hidden;
+    overflow-y: hidden;
+  }
 }

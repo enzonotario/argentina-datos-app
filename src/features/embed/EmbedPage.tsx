@@ -1,7 +1,21 @@
-import { Suspense, useEffect, useState, type ComponentType } from 'react'
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type RefObject,
+} from 'react'
 import { getRouteApi } from '@tanstack/react-router'
 import { EmbedModeProvider, useEmbedMode } from '@/features/embed/EmbedModeContext'
 import { PanelKeyProvider } from '@/features/embed/PanelKeyContext'
+import {
+  EMBED_HOSTED_CLASS,
+  EMBED_RESIZE_MESSAGE,
+  isFramed,
+  measureEmbedHeight,
+} from '@/features/embed/embed-resize'
 import { resolveEmbedPage } from '@/features/embed/page-loaders'
 import { trackPageView } from '@/lib/analytics'
 import { applyTheme, getSystemTheme, type Theme } from '@/lib/theme'
@@ -42,7 +56,7 @@ function EmbedFooter() {
 
 function EmbedNotFound() {
   return (
-    <div className="bg-background text-muted-foreground flex min-h-svh items-center justify-center p-4 font-mono text-sm">
+    <div className="bg-background text-muted-foreground flex min-h-32 items-center justify-center p-4 font-mono text-sm">
       Widget no encontrado
     </div>
   )
@@ -64,6 +78,81 @@ function EmbedResizeOnFound() {
     }
   }, [embed?.found, embed?.portalRoot])
   return null
+}
+
+/** Report content height to the parent frame. No-op when not embedded. */
+function useEmbedParentResize(
+  rootRef: RefObject<HTMLElement | null>,
+  path: string,
+  panel: string,
+) {
+  useLayoutEffect(() => {
+    if (!isFramed()) return
+    const html = document.documentElement
+    html.classList.add(EMBED_HOSTED_CLASS)
+    return () => {
+      html.classList.remove(EMBED_HOSTED_CLASS)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isFramed()) return
+    const root = rootRef.current
+    if (!root) return
+
+    let lastHeight = 0
+    let raf = 0
+    let fallback = 0
+    let scheduled = false
+
+    const publish = () => {
+      const height = measureEmbedHeight(root)
+      if (Math.abs(height - lastHeight) < 1) return
+      lastHeight = height
+      window.parent.postMessage({ type: EMBED_RESIZE_MESSAGE, height, path, panel }, '*')
+    }
+
+    const flush = () => {
+      if (!scheduled) return
+      scheduled = false
+      if (raf) {
+        window.cancelAnimationFrame(raf)
+        raf = 0
+      }
+      if (fallback) {
+        window.clearTimeout(fallback)
+        fallback = 0
+      }
+      publish()
+    }
+
+    const schedule = () => {
+      if (scheduled) return
+      scheduled = true
+      raf = window.requestAnimationFrame(flush)
+      // Hidden/background frames may pause rAF; still report height.
+      fallback = window.setTimeout(flush, 50)
+    }
+
+    const ro = new ResizeObserver(schedule)
+    ro.observe(root)
+    const mo = new MutationObserver(schedule)
+    mo.observe(root, { childList: true, subtree: true, characterData: true })
+    window.addEventListener('load', schedule)
+    void document.fonts.ready.then(schedule)
+    // Cross-origin frames may not deliver ResizeObserver callbacks; keep measuring.
+    const poll = window.setInterval(schedule, 500)
+    schedule()
+
+    return () => {
+      ro.disconnect()
+      mo.disconnect()
+      window.clearInterval(poll)
+      window.removeEventListener('load', schedule)
+      if (raf) window.cancelAnimationFrame(raf)
+      if (fallback) window.clearTimeout(fallback)
+    }
+  }, [rootRef, path, panel])
 }
 
 function EmbedShell({ path, panel }: { path: string; panel: string }) {
@@ -96,11 +185,7 @@ function EmbedShell({ path, panel }: { path: string; panel: string }) {
 
   return (
     <EmbedModeProvider targetPanel={panel} portalRoot={portalRoot}>
-      <EmbedShellInner
-        Page={Page}
-        gaveUp={gaveUp}
-        setPortalRoot={setPortalRoot}
-      />
+      <EmbedShellInner Page={Page} gaveUp={gaveUp} setPortalRoot={setPortalRoot} />
     </EmbedModeProvider>
   )
 }
@@ -152,6 +237,11 @@ function EmbedShellInner({
 
 export function EmbedPage() {
   const search = routeApi.useSearch()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const path = search.path
+  const panel = search.panel
+
+  useEmbedParentResize(rootRef, path ?? '', panel ?? '')
 
   useEffect(() => {
     const theme = resolveEmbedTheme(search.theme)
@@ -166,12 +256,17 @@ export function EmbedPage() {
     return undefined
   }, [search.theme])
 
-  const path = search.path
-  const panel = search.panel
-
   if (!path || !panel) {
-    return <EmbedNotFound />
+    return (
+      <div ref={rootRef}>
+        <EmbedNotFound />
+      </div>
+    )
   }
 
-  return <EmbedShell key={`${path}::${panel}`} path={path} panel={panel} />
+  return (
+    <div ref={rootRef}>
+      <EmbedShell key={`${path}::${panel}`} path={path} panel={panel} />
+    </div>
+  )
 }

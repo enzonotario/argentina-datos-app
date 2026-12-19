@@ -1,4 +1,11 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,10 +24,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Toggle } from '@/components/ui/toggle'
+import { buildEmbedUrl, type EmbedThemeParam } from '@/features/embed/embed-url'
 import {
-  buildEmbedUrl,
-  type EmbedThemeParam,
-} from '@/features/embed/embed-url'
+  EMBED_RESIZE_MESSAGE,
+  measurePanelEmbedHeight,
+} from '@/features/embed/embed-resize'
+
+const EMBED_ORIGIN = 'https://dashboard.argentinadatos.com'
 
 interface EmbedDialogProps {
   open: boolean
@@ -54,13 +65,35 @@ function buildExamplePage(snippet: string, title: string): string {
 </html>`
 }
 
-function buildIframeSnippet(
+function buildFixedIframeSnippet(
   src: string,
   width: string,
   height: string,
   title: string,
 ): string {
   return `<iframe src="${src}" width="${width}" height="${height}" style="border:0" loading="lazy" title="${title}"></iframe>`
+}
+
+function buildAutoIframeSnippet(
+  src: string,
+  width: string,
+  height: string,
+  title: string,
+): string {
+  return `<iframe data-argentinadatos-embed src="${src}" width="${width}" height="${height}" style="border:0" loading="lazy" title="${title}"></iframe>
+<script>
+(function () {
+  var iframe = document.currentScript.previousElementSibling
+  window.addEventListener('message', function (event) {
+    if (event.origin !== '${EMBED_ORIGIN}') return
+    if (!iframe || event.source !== iframe.contentWindow) return
+    var data = event.data
+    if (!data || data.type !== '${EMBED_RESIZE_MESSAGE}') return
+    var next = Number(data.height)
+    if (next > 0) iframe.style.height = next + 'px'
+  })
+})()
+</script>`
 }
 
 export function EmbedDialog({
@@ -73,14 +106,21 @@ export function EmbedDialog({
   const [theme, setTheme] = useState<EmbedThemeParam>('auto')
   const [width, setWidth] = useState('100%')
   const [height, setHeight] = useState('420')
+  const [fixedHeight, setFixedHeight] = useState(false)
+
+  const measuredHeight = String(measurePanelEmbedHeight(panelKey))
+  const snippetHeight = fixedHeight ? height : measuredHeight
 
   const src = useMemo(
     () => buildEmbedUrl({ path, panel: panelKey, theme }),
     [path, panelKey, theme],
   )
   const snippet = useMemo(
-    () => buildIframeSnippet(src, width, height, title),
-    [src, width, height, title],
+    () =>
+      fixedHeight
+        ? buildFixedIframeSnippet(src, width, snippetHeight, title)
+        : buildAutoIframeSnippet(src, width, snippetHeight, title),
+    [src, width, snippetHeight, title, fixedHeight],
   )
 
   const example = useMemo(() => buildExamplePage(snippet, title), [snippet, title])
@@ -174,17 +214,32 @@ export function EmbedDialog({
                 className="h-7 font-mono text-xs"
               />
             </label>
-            <label className="space-y-1">
-              <span className="text-muted-foreground font-mono text-[10px] uppercase">
-                Alto
-              </span>
-              <Input
-                value={height}
-                onChange={(e) => setHeight(e.target.value)}
-                className="h-7 font-mono text-xs"
-              />
-            </label>
+            {fixedHeight ? (
+              <label className="space-y-1">
+                <span className="text-muted-foreground font-mono text-[10px] uppercase">
+                  Alto
+                </span>
+                <Input
+                  value={height}
+                  onChange={(e) => setHeight(e.target.value)}
+                  className="h-7 font-mono text-xs"
+                />
+              </label>
+            ) : null}
           </div>
+
+          <Toggle
+            pressed={fixedHeight}
+            onPressedChange={(pressed) => {
+              setFixedHeight(pressed)
+              if (pressed) setHeight(measuredHeight)
+            }}
+            variant="outline"
+            size="sm"
+            className="font-mono text-[11px] uppercase"
+          >
+            Alto fijo
+          </Toggle>
 
           <StepTitle n={2}>Copiá el código</StepTitle>
           <label className="block space-y-1">
@@ -194,7 +249,7 @@ export function EmbedDialog({
             <textarea
               readOnly
               value={snippet}
-              rows={3}
+              rows={fixedHeight ? 3 : 12}
               className="border-input bg-background text-foreground w-full resize-none rounded-md border px-2 py-1.5 font-mono text-[11px]"
               onFocus={(e) => e.currentTarget.select()}
             />
@@ -215,9 +270,11 @@ export function EmbedDialog({
               «Copiar enlace» y pegalo como embed.
             </li>
             <li>
-              Si se corta, aumentá el alto. Con ancho <code className="font-mono">100%</code>{' '}
-              se adapta al contenedor. Los controles del panel (p. ej. rango) siguen
-              disponibles dentro del iframe.
+              {fixedHeight
+                ? 'Si se corta, aumentá el alto.'
+                : 'El alto se ajusta solo al contenido.'}{' '}
+              Con ancho <code className="font-mono">100%</code> se adapta al contenedor.
+              Los controles del panel (p. ej. rango) siguen disponibles dentro del iframe.
             </li>
           </ul>
 
@@ -232,13 +289,14 @@ export function EmbedDialog({
         </div>
 
         <DialogFooter className="gap-2 sm:justify-between">
-          <Button variant="outline" size="sm" onClick={() => void copy(src, 'Enlace copiado')}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void copy(src, 'Enlace copiado')}
+          >
             Copiar enlace
           </Button>
-          <Button
-            size="sm"
-            onClick={() => void copy(snippet, 'Código copiado')}
-          >
+          <Button size="sm" onClick={() => void copy(snippet, 'Código copiado')}>
             Copiar código
           </Button>
         </DialogFooter>
