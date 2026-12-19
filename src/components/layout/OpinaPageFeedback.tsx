@@ -12,7 +12,7 @@ export function OpinaPageFeedback() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
 
   return (
-    <div className="mx-auto mt-8 max-w-xl border-border border-t pt-6">
+    <div className="border-border mx-auto mt-6 max-w-xl border-t pt-6">
       <div key={pathname} data-opina-slot={OPINA_PAGE_FEEDBACK_SURVEY_ID} />
     </div>
   )
