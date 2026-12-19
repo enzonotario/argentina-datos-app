@@ -12,10 +12,12 @@ import {
   boundingCoordsFromFeatures,
   colorDomain,
   withoutPolarFeatures,
+  choroplethPaletteColors,
   piecesFromBreaks,
   quantileBreaks,
   scaleValue,
   unscaleValue,
+  type ChoroplethPalette,
   type ChoroplethScale,
 } from '@/lib/choropleth'
 import { escapeHtml } from '@/lib/format'
@@ -25,6 +27,7 @@ import type { GeoFeatureCollection, GeoFeatureProperties } from '@/types/geo'
 
 export type ChoroplethLevel = 'provincias' | 'departamentos'
 export type ChoroplethLegend = 'continuous' | 'piecewise'
+export type { ChoroplethPalette }
 
 export interface ChoroplethTooltipContext {
   id: string
@@ -46,7 +49,13 @@ export interface ChoroplethMapProps {
   onSelect?: (id: string) => void
   className?: string
   height?: number
-  /** Color ramp from low to high. Defaults to a sequential blue ramp. */
+  /**
+   * Named color ramp from low to high. Defaults to `blues`.
+   * `greenToRed` (low = better) and `redToGreen` (high = better) share a
+   * muted green–yellow–red scale.
+   */
+  palette?: ChoroplethPalette
+  /** Explicit ramp from low to high. Overrides `palette` when it has ≥ 2 colors. */
   colors?: string[]
   /**
    * Optional map bounds as `[[west, north], [east, south]]`.
@@ -74,11 +83,13 @@ function ensureRegistered(key: string, geo: GeoFeatureCollection): void {
   registeredMaps.add(key)
 }
 
-function sequentialColors(isDark: boolean, override?: string[]): string[] {
+function sequentialColors(
+  isDark: boolean,
+  palette: ChoroplethPalette,
+  override?: string[],
+): string[] {
   if (override && override.length >= 2) return override
-  return isDark
-    ? ['#1e293b', '#1d4ed8', '#93c5fd']
-    : ['#e8eefc', '#3b6ef5', '#1e3a8a']
+  return choroplethPaletteColors(palette, isDark)
 }
 
 export function ChoroplethMap({
@@ -93,6 +104,7 @@ export function ChoroplethMap({
   onSelect,
   className,
   height = 440,
+  palette = 'blues',
   colors,
   boundingCoords,
 }: ChoroplethMapProps) {
@@ -141,7 +153,7 @@ export function ChoroplethMap({
     const key = mapKey(level)
     ensureRegistered(key, geoQuery.data)
     const emptyColor = noDataColor ?? (isDark ? '#334155' : '#e5e7eb')
-    const ramp = sequentialColors(isDark, colors)
+    const ramp = sequentialColors(isDark, palette, colors)
 
     const features = withoutPolarFeatures(geoQuery.data.features)
     const rawValues = features.map((f) => values[f.properties.id] ?? null)
@@ -274,8 +286,8 @@ export function ChoroplethMap({
           data,
           itemStyle: {
             areaColor: emptyColor,
-            borderColor: tokens.border,
-            borderWidth: level === 'departamentos' ? 0.35 : 0.7,
+            borderColor: isDark ? 'rgba(226, 232, 240, 0.42)' : 'rgba(55, 48, 40, 0.38)',
+            borderWidth: level === 'departamentos' ? 0.45 : 0.8,
           },
           emphasis: {
             label: { show: false },
@@ -306,6 +318,7 @@ export function ChoroplethMap({
     tooltipExtra,
     noDataColor,
     selectedId,
+    palette,
     colors,
     boundingCoords,
     tokens,

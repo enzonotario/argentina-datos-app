@@ -406,6 +406,7 @@ export function DelitosPage() {
                 values={values}
                 scale="quantile"
                 legend="piecewise"
+                palette="greenToRed"
                 valueFormatter={(v) => formatMetric(v, metrica)}
                 selectedId={selectedId}
                 onSelect={setSelectedId}

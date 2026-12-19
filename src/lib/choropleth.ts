@@ -1,5 +1,38 @@
 export type ChoroplethScale = 'linear' | 'quantile' | 'log'
 
+/** Named sequential ramps. `greenToRed`: low = better; `redToGreen`: high = better. */
+export type ChoroplethPalette = 'blues' | 'greenToRed' | 'redToGreen'
+
+/**
+ * Sequential choropleth ramps, low → high.
+ * `greenToRed` / `redToGreen` share a muted green–yellow–red scale with
+ * distinct lightness steps so magnitude stays readable without relying on hue.
+ */
+const CHOROPLETH_PALETTES: Record<
+  Exclude<ChoroplethPalette, 'redToGreen'>,
+  { light: readonly string[]; dark: readonly string[] }
+> = {
+  blues: {
+    light: ['#e8eefc', '#3b6ef5', '#1e3a8a'],
+    dark: ['#1e293b', '#1d4ed8', '#93c5fd'],
+  },
+  greenToRed: {
+    light: ['#c5d6a8', '#d4cc70', '#d0a24a', '#c16d40', '#8e3a35'],
+    dark: ['#4e7a54', '#9a9442', '#c0943c', '#c2683e', '#c05650'],
+  },
+}
+
+export function choroplethPaletteColors(
+  palette: ChoroplethPalette,
+  isDark: boolean,
+): string[] {
+  const key = palette === 'redToGreen' ? 'greenToRed' : palette
+  const ramp = isDark
+    ? CHOROPLETH_PALETTES[key].dark
+    : CHOROPLETH_PALETTES[key].light
+  return palette === 'redToGreen' ? [...ramp].reverse() : [...ramp]
+}
+
 export interface ChoroplethPiece {
   min: number
   max: number
