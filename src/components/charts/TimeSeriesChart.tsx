@@ -24,6 +24,16 @@ export interface TimeSeriesSeries {
   type?: ChartSeriesType
   data: TimeSeriesPoint[]
   color?: string
+  /** Line stroke width. Default 1.5. */
+  lineWidth?: number
+  /** Line (and symbol) opacity. Default 1. */
+  lineOpacity?: number
+  /** Draw point symbols. Default false. */
+  showSymbol?: boolean
+  /** Symbol size when `showSymbol` is true. Default 4. */
+  symbolSize?: number
+  /** Draw order; higher values paint on top. */
+  z?: number
 }
 
 interface TimeSeriesChartProps {
@@ -422,14 +432,26 @@ export function TimeSeriesChart({
               }
             : undefined
 
+        const showSymbol = s.showSymbol ?? false
+        const lineOpacity = s.lineOpacity
         return {
           id: s.id,
           name: s.name,
           type: 'line' as const,
           data: values,
-          showSymbol: false,
-          lineStyle: { width: 1.5, color },
-          itemStyle: { color },
+          showSymbol,
+          symbol: showSymbol ? 'circle' : 'none',
+          symbolSize: showSymbol ? (s.symbolSize ?? 4) : 0,
+          lineStyle: {
+            width: s.lineWidth ?? 1.5,
+            color,
+            ...(lineOpacity != null ? { opacity: lineOpacity } : {}),
+          },
+          itemStyle: {
+            color,
+            ...(lineOpacity != null ? { opacity: lineOpacity } : {}),
+          },
+          ...(s.z != null ? { z: s.z } : {}),
           areaStyle:
             type === 'area'
               ? {
