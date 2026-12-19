@@ -159,7 +159,7 @@ export function RemInflacionExpectativasPanel() {
       updatedAt={query.data?.updatedAt ?? undefined}
     >
       {series.some((s) => s.data.length > 0) ? (
-        <TimeSeriesChart series={series} height={360} unionDates />
+        <TimeSeriesChart series={series} height={360} unionDates yMin={0} />
       ) : null}
     </DashboardPanel>
   )
