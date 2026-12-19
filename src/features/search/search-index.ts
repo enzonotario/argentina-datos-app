@@ -270,7 +270,6 @@ function registerBlocks(): SearchEntry[] {
     'Tipo de cambio',
     'Últimas cotizaciones',
     'Dólar por proveedor',
-    'PIX / BRL',
     'Histórico proveedor',
     {
       title: 'Cotizaciones de otras monedas',

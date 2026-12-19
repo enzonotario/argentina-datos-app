@@ -44,7 +44,6 @@ export {
   useComparaDolarProviders,
   useComparaDolarHistory,
 } from '@/hooks/economia/use-comparadolar'
-export { useComparaPixQuotes } from '@/hooks/economia/use-comparapix'
 export {
   useCotizaciones,
   useCotizacionMoneda,

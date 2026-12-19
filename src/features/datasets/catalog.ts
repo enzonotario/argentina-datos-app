@@ -22,11 +22,6 @@ import {
   spreadPct,
 } from '@/services/comparadolar'
 import {
-  COMPARAPIX_ENDPOINTS,
-  fetchComparaPixQuotes,
-  flattenPixBrlArs,
-} from '@/services/comparapix'
-import {
   BCRA_MONETARIA_VARS,
   fetchArgBonds,
   fetchArgCedears,
@@ -117,7 +112,6 @@ export type DatasetAgency =
   | 'datos.gob.ar'
   | 'Georef'
   | 'ComparaDólar'
-  | 'ComparaPix'
 
 export interface DatasetDefinition {
   id: string
@@ -150,7 +144,6 @@ const DOCS = {
   dolarApi: 'https://dolarapi.com/docs/',
   data912: 'https://data912.com/',
   comparaDolar: 'https://comparadolar.ar/docs/',
-  comparaPix: 'https://comparapix.ar',
 } as const
 
 function seriesUrl(id: string): string {
@@ -1523,29 +1516,6 @@ export const DATASETS: DatasetDefinition[] = [
         pct_variation: p.pct_variation ?? null,
         is24x7: p.is24x7 ?? null,
         isBank: p.isBank ?? null,
-      })),
-  },
-  {
-    id: 'comparapix-brlars',
-    name: 'PIX / BRLARS por proveedor',
-    category: 'Economía',
-    description: 'Cotizaciones BRLARS (PIX) — compra, venta, spread',
-    agency: 'ComparaPix',
-    originalSource: 'ComparaPix aggregators',
-    endpointUrl: COMPARAPIX_ENDPOINTS.quotes,
-    frequency: 'Intradía',
-    unit: 'ARS/BRL',
-    coverage: 'Proveedores con quote BRLARS',
-    docsUrl: DOCS.comparaPix,
-    chartable: false,
-    fetcher: async () =>
-      flattenPixBrlArs(await fetchComparaPixQuotes()).map((r) => ({
-        fecha: (r.updatedAt ?? new Date().toISOString()).slice(0, 10),
-        proveedor: r.provider,
-        buy: r.buy,
-        sell: r.sell,
-        spreadPct: r.spreadPct,
-        stale: r.stale,
       })),
   },
 ]

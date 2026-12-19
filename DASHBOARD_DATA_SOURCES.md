@@ -16,7 +16,6 @@ No `openapi.json` was present in this dashboard worktree.
 | BCRA Estadísticas v4 | `*` (v3 Monetarias returns HTTP 410 deprecated) |
 | Data912 | Echoes request `Origin` (browser-safe with credentials) |
 | ComparaDólar (`api.comparadolar.ar`) | `*` (browser-safe); docs `https://comparadolar.ar/docs/` |
-| ComparaPix (`api.comparapix.ar`) | `*` (browser-safe); site `https://comparapix.ar` |
 
 ---
 
@@ -95,7 +94,6 @@ No `openapi.json` was present in this dashboard worktree.
 | Broker commissions | `https://api.argentinadatos.com/v1/finanzas/brokers/comisiones` | Brokers / AD | Snapshot | — | Yes | broker fee tables |
 | Payment / remittance fees | `/v1/finanzas/cobros/comisiones` · `/v1/finanzas/remesas` · `/v1/finanzas/fal` · `/v1/finanzas/criptopesos` · `/v1/finanzas/mcp` | Providers / AD | Snapshot | — | Yes | provider-specific JSON |
 | USD / USDT / USDC by provider | `https://api.comparadolar.ar/usd` · `/usdt` · `/usdc` · `/{asset}/providers` · `/{asset}/providers/{slug}/history` | ComparaDólar | Intraday | live | Yes (`*`) | `{ slug; prettyName; bid; ask; pct_variation; usdType; isBank; is24x7; logoUrl; lastSeenAt }[]` · history `{ bid; ask; timestamp }[]` |
-| PIX / BRL quotes | `https://api.comparapix.ar/quotes` | ComparaPix | Intraday | live | Yes (`*`) | `{ [provider]: { quotes: { symbol: BRLARS\|BRLUSDT; buy?; sell?; spread_pct? }[]; logo?; url?; updatedAt? } }` |
 
 **Note:** ArgentinaDatos OpenAPI still has no hard-currency sovereign curve (only **bonos-cer**). Dashboard fills **prices** (not TIR) from Data912 `arg_bonds` serie D; TIR omitted without cash-flow schedules. Data912 labels itself educational / indicative.
 

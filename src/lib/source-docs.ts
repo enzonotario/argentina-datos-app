@@ -174,10 +174,6 @@ export function toDocsUrl(url: string): string {
     return 'https://comparadolar.ar/docs/'
   }
 
-  if (host === 'api.comparapix.ar' || host === 'comparapix.ar') {
-    return 'https://comparapix.ar'
-  }
-
   if (host === 'data912.com' || host === 'www.data912.com') {
     return 'https://data912.com/docs'
   }

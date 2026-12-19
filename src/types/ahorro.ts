@@ -219,40 +219,6 @@ export type ComparaDolarHistoryPoint = z.infer<typeof ComparaDolarHistoryPointSc
 
 export type ComparaDolarAsset = 'usd' | 'usdt' | 'usdc'
 
-export const ComparaPixQuoteSchema = z
-  .object({
-    symbol: z.string(),
-    buy: z.number().optional(),
-    sell: z.number().optional(),
-    spread: z.number().optional(),
-    spread_pct: z.number().optional(),
-  })
-  .passthrough()
-
-export const ComparaPixProviderSchema = z
-  .object({
-    quotes: z.array(ComparaPixQuoteSchema).default([]),
-    logo: z.string().optional(),
-    url: z.string().optional(),
-    isPix: z.boolean().optional(),
-    updatedAt: z.string().optional(),
-    stale: z.boolean().optional(),
-  })
-  .passthrough()
-
-export type ComparaPixProvider = z.infer<typeof ComparaPixProviderSchema>
-
-export interface ComparaPixRow {
-  provider: string
-  buy: number | null
-  sell: number | null
-  spreadPct: number | null
-  logo: string | null
-  url: string | null
-  updatedAt: string | null
-  stale: boolean
-}
-
 /** UVA mortgage offer — `tna` is a ratio (0.065 = 6.5%). */
 export const HipotecarioUvaSchema = z.object({
   entidad: z.string(),

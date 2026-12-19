@@ -15,7 +15,6 @@ import {
   useDolarProveedoresState,
 } from '@/features/economia/components/DolarProveedoresPanel'
 import { CotizacionesOtrasMonedasPanel } from '@/features/economia/components/CotizacionesOtrasMonedasPanel'
-import { PixBrlPanel } from '@/features/economia/components/PixBrlPanel'
 import { filterByRange } from '@/features/economia/lib/range'
 import { computeSeriesStats, toDatedValues } from '@/features/economia/lib/stats'
 import { useDolarCasa } from '@/hooks/economia'
@@ -285,11 +284,8 @@ export function TipoDeCambioPage() {
         <div className="space-y-3">
           <DashboardGrid>
             <DashboardRow>
-              <DashboardCell span={8}>
+              <DashboardCell span={12}>
                 <DolarProveedoresTablePanel state={dolarProveedores} />
-              </DashboardCell>
-              <DashboardCell span={4}>
-                <PixBrlPanel />
               </DashboardCell>
             </DashboardRow>
             <DashboardRow>
