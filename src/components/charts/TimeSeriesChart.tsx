@@ -1,5 +1,5 @@
 import ReactEChartsCore from 'echarts-for-react/lib/core'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import echarts, { type EChartsOption } from '@/lib/echarts'
 import { useChartThemeTokens, resolveCssColor } from '@/lib/chart-theme'
 import { formatAxisCompact, formatNumber } from '@/lib/format'
@@ -42,10 +42,22 @@ interface TimeSeriesChartProps {
    * drawn at the last non-null point of that line.
    */
   seriesEndImages?: Record<string, string>
+  /**
+   * Last-value labels to the right of line-end portraits. Defaults to on when
+   * `seriesEndImages` is set. Hidden when the chart is narrower than 480px.
+   */
+  seriesEndValueLabels?: boolean
 }
 
 const PORTRAIT_X_OFFSET = 14
 const PORTRAIT_MIN_GAP = 24
+const PORTRAIT_RIGHT_EXTENT = PORTRAIT_X_OFFSET + PORTRAIT_MARKER_SIZE / 2
+const PORTRAIT_ONLY_GRID_RIGHT = 36
+const END_VALUE_LABEL_MIN_CHART_WIDTH = 480
+const END_VALUE_LABEL_FONT_SIZE = 12
+const END_VALUE_LABEL_FONT = `700 ${END_VALUE_LABEL_FONT_SIZE}px "IBM Plex Mono", ui-monospace, monospace`
+const END_VALUE_LABEL_GAP = 4
+const END_VALUE_LABEL_EDGE_PAD = 4
 
 function lastNumericIndex(values: Array<number | null>): number {
   for (let i = values.length - 1; i >= 0; i--) {
@@ -90,6 +102,43 @@ function portraitYOffsets(
   return offsets
 }
 
+function measureLabelWidth(text: string): number {
+  const fallback = Math.ceil(text.length * END_VALUE_LABEL_FONT_SIZE * 0.62)
+  if (typeof document === 'undefined') return fallback
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return fallback
+  ctx.font = END_VALUE_LABEL_FONT
+  return Math.ceil(ctx.measureText(text).width)
+}
+
+function useChartContainerWidth() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+
+    const update = () => {
+      const next = Math.round(el.getBoundingClientRect().width)
+      setWidth((prev) => (prev === next ? prev : next))
+    }
+    update()
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update)
+      return () => window.removeEventListener('resize', update)
+    }
+
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  return [ref, width] as const
+}
+
 export function TimeSeriesChart({
   series,
   className,
@@ -99,14 +148,19 @@ export function TimeSeriesChart({
   unionDates = false,
   yMin,
   seriesEndImages,
+  seriesEndValueLabels,
 }: TimeSeriesChartProps) {
   const tokens = useChartThemeTokens()
+  const [containerRef, containerWidth] = useChartContainerWidth()
   const [photoSymbols, setPhotoSymbols] = useState<Record<string, string>>({})
   const endImageEntries = useMemo(
     () => Object.entries(seriesEndImages ?? {}).filter(([, url]) => Boolean(url)),
     [seriesEndImages],
   )
   const hasEndImages = endImageEntries.length > 0
+  const wantsEndValueLabels = hasEndImages && (seriesEndValueLabels ?? true)
+  const showEndValueLabels =
+    wantsEndValueLabels && containerWidth >= END_VALUE_LABEL_MIN_CHART_WIDTH
 
   const palette = useMemo(
     () => [tokens.chart1, tokens.chart2, tokens.chart3, tokens.chart4, tokens.chart5],
@@ -180,8 +234,9 @@ export function TimeSeriesChart({
   }, [hasEndImages, fallbackSymbols, photoSymbols, endImageEntries])
 
   const option = useMemo<EChartsOption>(() => {
-    const fmt = formatValue ?? ((n: number) =>
-      Math.abs(n) >= 1000 ? formatAxisCompact(n) : formatNumber(n))
+    const fmt =
+      formatValue ??
+      ((n: number) => (Math.abs(n) >= 1000 ? formatAxisCompact(n) : formatNumber(n)))
     const axisFmt = formatValue ?? formatAxisCompact
     const allDates = () =>
       Array.from(new Set(series.flatMap((s) => s.data.map((p) => p.date)))).sort()
@@ -191,7 +246,6 @@ export function TimeSeriesChart({
 
     const gridTop = showLegend ? 28 : hasEndImages ? 16 : 12
     const gridBottom = hasEndImages ? 44 : 28
-    const gridRight = hasEndImages ? 36 : 12
     const plotHeight = Math.max(40, height - gridTop - gridBottom)
 
     const lineEnds = series.map((s) => {
@@ -221,9 +275,23 @@ export function TimeSeriesChart({
     const dataMax = allValues.length ? Math.max(...allValues) : axisMin + 1
     const axisMax = dataMax <= axisMin ? axisMin + 1 : dataMax
     const yOffsets = portraitYOffsets(markedValues, axisMin, axisMax, plotHeight)
-    const offsetByName = new Map(
-      marked.map((end, i) => [end.name, yOffsets[i] ?? 0]),
+    const offsetByName = new Map(marked.map((end, i) => [end.name, yOffsets[i] ?? 0]))
+    const endLabelByName = new Map(
+      marked.map((end) => [end.name, fmt(end.lastValue as number)]),
     )
+    const maxEndLabelWidth = showEndValueLabels
+      ? Math.max(0, ...[...endLabelByName.values()].map(measureLabelWidth))
+      : 0
+    const gridRight = !hasEndImages
+      ? 12
+      : showEndValueLabels
+        ? Math.ceil(
+            PORTRAIT_RIGHT_EXTENT +
+              END_VALUE_LABEL_GAP +
+              maxEndLabelWidth +
+              END_VALUE_LABEL_EDGE_PAD,
+          )
+        : PORTRAIT_ONLY_GRID_RIGHT
 
     return {
       animation: false,
@@ -318,12 +386,27 @@ export function TimeSeriesChart({
 
         const last = lastNumericIndex(values)
         const markerUrl = hasEndImages ? endSymbols[s.name] : undefined
+        const endLabel = endLabelByName.get(s.name)
         const markPoint =
           last >= 0 && markerUrl && seriesEndImages?.[s.name]
             ? {
                 silent: true,
                 symbolKeepAspect: true,
-                label: { show: false },
+                clip: false,
+                label:
+                  showEndValueLabels && endLabel
+                    ? {
+                        show: true,
+                        position: 'right' as const,
+                        distance: END_VALUE_LABEL_GAP,
+                        formatter: endLabel,
+                        color,
+                        fontSize: END_VALUE_LABEL_FONT_SIZE,
+                        fontWeight: 700,
+                        fontFamily: 'IBM Plex Mono, monospace',
+                        overflow: 'none' as const,
+                      }
+                    : { show: false },
                 data: [
                   {
                     name: s.name,
@@ -371,10 +454,11 @@ export function TimeSeriesChart({
     seriesColors,
     palette,
     endSymbols,
+    showEndValueLabels,
   ])
 
   return (
-    <div className={cn('w-full', className)} style={{ height }}>
+    <div ref={containerRef} className={cn('w-full', className)} style={{ height }}>
       <ReactEChartsCore
         echarts={echarts}
         option={option}
