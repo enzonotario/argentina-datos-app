@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Landmark, Scale } from 'lucide-react'
+import { Landmark, Scale, Vote } from 'lucide-react'
 import {
   DashboardCell,
   DashboardGrid,
@@ -12,6 +12,7 @@ import { MetricCard } from '@/components/metrics/MetricCard'
 import { DashboardPanel } from '@/components/panels/DashboardPanel'
 import { PersonAvatar } from '@/components/PersonAvatar'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
+import { EventosPresidencialesPanel } from '@/features/gobierno/components/EventosPresidencialesPanel'
 import { FiscalFlowSummary } from '@/features/gobierno/components/FiscalFlowSummary'
 import { GobiernoSubnav } from '@/features/gobierno/components/GobiernoSubnav'
 import { ParliamentChart } from '@/features/gobierno/components/ParliamentChart'
@@ -233,6 +234,21 @@ export function GobiernoDashboardPage() {
                 >
                   <VotesTable data={votos.data ?? []} compact pageSize={10} />
                 </DashboardPanel>
+              </DashboardCell>
+            </DashboardRow>
+          </DashboardGrid>
+        </DashboardSection>
+
+        <DashboardSection
+          title="Presidencia"
+          description="Elecciones y asunciones del Poder Ejecutivo."
+          icon={Vote}
+          tone="markets"
+        >
+          <DashboardGrid>
+            <DashboardRow>
+              <DashboardCell span={12}>
+                <EventosPresidencialesPanel height={260} />
               </DashboardCell>
             </DashboardRow>
           </DashboardGrid>

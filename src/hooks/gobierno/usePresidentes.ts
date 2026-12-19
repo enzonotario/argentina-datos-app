@@ -31,7 +31,7 @@ export function useEventosPresidenciales() {
       const eventos = await fetchEventosPresidenciales()
       return {
         eventos: [...eventos].sort((a, b) => b.fecha.localeCompare(a.fecha)),
-        source: GOBIERNO_SOURCES.presidentes,
+        source: GOBIERNO_SOURCES.eventosPresidenciales,
         updatedAt: eventos.map((e) => e.fecha).sort().at(-1),
       }
     },

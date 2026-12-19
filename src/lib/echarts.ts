@@ -7,8 +7,10 @@ import { BarChart, CustomChart, LineChart, PieChart, ScatterChart } from 'echart
 import {
   AxisPointerComponent,
   DatasetComponent,
+  DataZoomComponent,
   GridComponent,
   LegendComponent,
+  MarkPointComponent,
   TooltipComponent,
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -22,8 +24,10 @@ import type {
 } from 'echarts/charts'
 import type {
   DatasetComponentOption,
+  DataZoomComponentOption,
   GridComponentOption,
   LegendComponentOption,
+  MarkPointComponentOption,
   TooltipComponentOption,
 } from 'echarts/components'
 
@@ -38,6 +42,8 @@ echarts.use([
   AxisPointerComponent,
   LegendComponent,
   DatasetComponent,
+  DataZoomComponent,
+  MarkPointComponent,
   CanvasRenderer,
 ])
 
@@ -51,6 +57,8 @@ export type EChartsOption = ComposeOption<
   | TooltipComponentOption
   | LegendComponentOption
   | DatasetComponentOption
+  | DataZoomComponentOption
+  | MarkPointComponentOption
 >
 
 export default echarts

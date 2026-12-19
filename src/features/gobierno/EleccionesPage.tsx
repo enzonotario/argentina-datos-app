@@ -22,7 +22,7 @@ import {
 } from '@/hooks/gobierno'
 import { useChartThemeTokens } from '@/lib/chart-theme'
 import { formatDate, formatNumber, formatProbability } from '@/lib/format'
-import { isPersonLabel } from '@/lib/personas'
+import { isPersonLabel, personaImageUrl } from '@/lib/personas'
 import {
   changePpOverDays,
   ELECTION_EVENT_SLUG,
@@ -117,6 +117,16 @@ export function EleccionesPage() {
       })),
     [markets.chartOptions, history.histories, lineColors, range],
   )
+
+  const seriesEndImages = useMemo(() => {
+    const urls: Record<string, string> = {}
+    for (const s of lineSeries) {
+      if (!isPersonLabel(s.name)) continue
+      const url = personaImageUrl(s.name)
+      if (url) urls[s.name] = url
+    }
+    return urls
+  }, [lineSeries])
 
   const columns = useMemo<ColumnDef<PolymarketEventSummary>[]>(
     () => [
@@ -262,11 +272,12 @@ export function EleccionesPage() {
               <div className="space-y-2">
                 <TimeSeriesChart
                   series={lineSeries}
-                  height={240}
+                  height={256}
                   showLegend={false}
                   unionDates
                   yMin={0}
                   formatValue={formatPct}
+                  seriesEndImages={seriesEndImages}
                 />
                 <ul className="flex flex-wrap gap-x-3 gap-y-1 px-1 font-mono text-[10px]">
                   {lineSeries.map((s) => (

@@ -1,8 +1,14 @@
 import ReactEChartsCore from 'echarts-for-react/lib/core'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import echarts, { type EChartsOption } from '@/lib/echarts'
 import { useChartThemeTokens, resolveCssColor } from '@/lib/chart-theme'
 import { formatAxisCompact, formatNumber } from '@/lib/format'
+import { personaInitials } from '@/lib/personas'
+import {
+  initialsMarkerDataUrl,
+  loadPortraitMarkerDataUrl,
+  PORTRAIT_MARKER_SIZE,
+} from '@/lib/portrait-marker'
 import { cn } from '@/lib/utils'
 
 export type ChartSeriesType = 'line' | 'area' | 'bar' | 'scatter'
@@ -31,6 +37,57 @@ interface TimeSeriesChartProps {
   unionDates?: boolean
   /** Fixed Y axis minimum (default: auto-scaled). */
   yMin?: number
+  /**
+   * Optional portrait URL per series name. When set, a circular marker is
+   * drawn at the last non-null point of that line.
+   */
+  seriesEndImages?: Record<string, string>
+}
+
+const PORTRAIT_X_OFFSET = 14
+const PORTRAIT_MIN_GAP = 24
+
+function lastNumericIndex(values: Array<number | null>): number {
+  for (let i = values.length - 1; i >= 0; i--) {
+    const value = values[i]
+    if (value != null && Number.isFinite(value)) return i
+  }
+  return -1
+}
+
+/** Vertical pixel nudges so nearby line-end portraits do not stack. */
+function portraitYOffsets(
+  values: number[],
+  yMin: number,
+  yMax: number,
+  plotHeight: number,
+): number[] {
+  if (values.length === 0) return []
+  const span = yMax - yMin || 1
+  const items = values.map((value, index) => ({
+    index,
+    yPx: (1 - (value - yMin) / span) * plotHeight,
+    offset: 0,
+  }))
+  items.sort((a, b) => a.yPx - b.yPx)
+  const half = PORTRAIT_MARKER_SIZE / 2 + 1
+  const placed = items.map((item) => item.yPx)
+  if (placed.length > 0) {
+    const last = placed.length - 1
+    placed[last] = Math.min(placed[last]!, plotHeight - half)
+    for (let i = last - 1; i >= 0; i--) {
+      placed[i] = Math.min(placed[i]!, placed[i + 1]! - PORTRAIT_MIN_GAP)
+    }
+    placed[0] = Math.max(placed[0]!, half)
+    for (let i = 1; i < placed.length; i++) {
+      placed[i] = Math.max(placed[i]!, placed[i - 1]! + PORTRAIT_MIN_GAP)
+    }
+  }
+  const offsets = Array.from({ length: values.length }, () => 0)
+  for (let i = 0; i < items.length; i++) {
+    offsets[items[i]!.index] = placed[i]! - items[i]!.yPx
+  }
+  return offsets
 }
 
 export function TimeSeriesChart({
@@ -41,34 +98,141 @@ export function TimeSeriesChart({
   formatValue,
   unionDates = false,
   yMin,
+  seriesEndImages,
 }: TimeSeriesChartProps) {
   const tokens = useChartThemeTokens()
+  const [photoSymbols, setPhotoSymbols] = useState<Record<string, string>>({})
+  const endImageEntries = useMemo(
+    () => Object.entries(seriesEndImages ?? {}).filter(([, url]) => Boolean(url)),
+    [seriesEndImages],
+  )
+  const hasEndImages = endImageEntries.length > 0
+
+  const palette = useMemo(
+    () => [tokens.chart1, tokens.chart2, tokens.chart3, tokens.chart4, tokens.chart5],
+    [tokens],
+  )
+
+  const seriesColors = useMemo(() => {
+    const colors: Record<string, string> = {}
+    series.forEach((s, index) => {
+      colors[s.name] = resolveCssColor(
+        s.color ?? palette[index % palette.length]!,
+        palette[0]!,
+      )
+    })
+    return colors
+  }, [series, palette])
+
+  const fallbackSymbols = useMemo(() => {
+    if (!hasEndImages) return {}
+    const next: Record<string, string> = {}
+    for (const [name] of endImageEntries) {
+      const fallback = initialsMarkerDataUrl(personaInitials(name), {
+        ring: seriesColors[name] ?? palette[0]!,
+        fill: tokens.popover,
+        text: tokens.foreground,
+      })
+      if (fallback) next[name] = fallback
+    }
+    return next
+  }, [
+    hasEndImages,
+    endImageEntries,
+    seriesColors,
+    palette,
+    tokens.popover,
+    tokens.foreground,
+  ])
+
+  useEffect(() => {
+    if (!hasEndImages) return
+
+    let cancelled = false
+    void Promise.all(
+      endImageEntries.map(async ([name, url]) => {
+        const ring = seriesColors[name] ?? palette[0]!
+        const dataUrl = await loadPortraitMarkerDataUrl(url, ring)
+        return { name, dataUrl }
+      }),
+    ).then((results) => {
+      if (cancelled) return
+      const next: Record<string, string> = {}
+      for (const { name, dataUrl } of results) {
+        if (dataUrl) next[name] = dataUrl
+      }
+      setPhotoSymbols(next)
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [hasEndImages, endImageEntries, seriesColors, palette])
+
+  const endSymbols = useMemo(() => {
+    if (!hasEndImages) return {}
+    const merged: Record<string, string> = { ...fallbackSymbols }
+    for (const [name] of endImageEntries) {
+      const photo = photoSymbols[name]
+      if (photo) merged[name] = photo
+    }
+    return merged
+  }, [hasEndImages, fallbackSymbols, photoSymbols, endImageEntries])
 
   const option = useMemo<EChartsOption>(() => {
     const fmt = formatValue ?? ((n: number) =>
       Math.abs(n) >= 1000 ? formatAxisCompact(n) : formatNumber(n))
     const axisFmt = formatValue ?? formatAxisCompact
-    const palette = [
-      tokens.chart1,
-      tokens.chart2,
-      tokens.chart3,
-      tokens.chart4,
-      tokens.chart5,
-    ]
     const allDates = () =>
       Array.from(new Set(series.flatMap((s) => s.data.map((p) => p.date)))).sort()
     const categories = unionDates
       ? allDates()
       : (series[0]?.data.map((p) => p.date) ?? allDates())
 
+    const gridTop = showLegend ? 28 : hasEndImages ? 16 : 12
+    const gridBottom = hasEndImages ? 44 : 28
+    const gridRight = hasEndImages ? 36 : 12
+    const plotHeight = Math.max(40, height - gridTop - gridBottom)
+
+    const lineEnds = series.map((s) => {
+      const values = categories.map((date) => {
+        const point = s.data.find((p) => p.date === date)
+        return point?.value ?? null
+      })
+      const last = lastNumericIndex(values)
+      return {
+        name: s.name,
+        values,
+        lastIndex: last,
+        lastValue: last >= 0 ? (values[last] as number) : null,
+      }
+    })
+
+    const marked = hasEndImages
+      ? lineEnds.filter(
+          (end) => end.lastValue != null && Boolean(seriesEndImages?.[end.name]),
+        )
+      : []
+    const markedValues = marked.map((end) => end.lastValue as number)
+    const allValues = lineEnds.flatMap((end) =>
+      end.values.filter((v): v is number => v != null && Number.isFinite(v)),
+    )
+    const axisMin = yMin ?? (allValues.length ? Math.min(...allValues) : 0)
+    const dataMax = allValues.length ? Math.max(...allValues) : axisMin + 1
+    const axisMax = dataMax <= axisMin ? axisMin + 1 : dataMax
+    const yOffsets = portraitYOffsets(markedValues, axisMin, axisMax, plotHeight)
+    const offsetByName = new Map(
+      marked.map((end, i) => [end.name, yOffsets[i] ?? 0]),
+    )
+
     return {
       animation: false,
       color: palette,
       grid: {
         left: 52,
-        right: 12,
-        top: showLegend ? 28 : 12,
-        bottom: 28,
+        right: gridRight,
+        top: gridTop,
+        bottom: gridBottom,
       },
       legend: showLegend
         ? {
@@ -124,7 +288,7 @@ export function TimeSeriesChart({
       },
       series: series.map((s, index) => {
         const type = s.type ?? 'line'
-        const color = resolveCssColor(s.color ?? palette[index % palette.length]!, palette[0]!)
+        const color = seriesColors[s.name] ?? palette[index % palette.length]!
         const values = categories.map((date) => {
           const point = s.data.find((p) => p.date === date)
           return point?.value ?? null
@@ -152,6 +316,29 @@ export function TimeSeriesChart({
           }
         }
 
+        const last = lastNumericIndex(values)
+        const markerUrl = hasEndImages ? endSymbols[s.name] : undefined
+        const markPoint =
+          last >= 0 && markerUrl && seriesEndImages?.[s.name]
+            ? {
+                silent: true,
+                symbolKeepAspect: true,
+                label: { show: false },
+                data: [
+                  {
+                    name: s.name,
+                    coord: [last, values[last] as number] as [number, number],
+                    symbol: `image://${markerUrl}`,
+                    symbolSize: PORTRAIT_MARKER_SIZE,
+                    symbolOffset: [PORTRAIT_X_OFFSET, offsetByName.get(s.name) ?? 0] as [
+                      number,
+                      number,
+                    ],
+                  },
+                ],
+              }
+            : undefined
+
         return {
           id: s.id,
           name: s.name,
@@ -167,10 +354,24 @@ export function TimeSeriesChart({
                   opacity: 0.12,
                 }
               : undefined,
+          markPoint,
         }
       }),
     }
-  }, [series, showLegend, tokens, formatValue, unionDates, yMin])
+  }, [
+    series,
+    showLegend,
+    tokens,
+    formatValue,
+    unionDates,
+    yMin,
+    height,
+    hasEndImages,
+    seriesEndImages,
+    seriesColors,
+    palette,
+    endSymbols,
+  ])
 
   return (
     <div className={cn('w-full', className)} style={{ height }}>

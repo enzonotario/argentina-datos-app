@@ -205,6 +205,10 @@ export const GOBIERNO_SOURCES = {
     name: 'ArgentinaDatos',
     url: 'https://api.argentinadatos.com/v1/presidentes',
   },
+  eventosPresidenciales: {
+    name: 'ArgentinaDatos',
+    url: 'https://api.argentinadatos.com/v1/eventos/presidenciales',
+  },
   fiscal: {
     name: 'datos.gob.ar',
     url: 'https://apis.datos.gob.ar/series/api/series/',

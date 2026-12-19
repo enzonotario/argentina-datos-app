@@ -48,7 +48,7 @@ type BlockInput = string | BlockSpec
 const PAGE_KEYWORDS: Record<string, string[]> = {
   '/': ['inicio', 'resumen'],
   '/economia': ['dashboard'],
-  '/gobierno': ['dashboard', 'congreso'],
+  '/gobierno': ['dashboard', 'congreso', 'presidente'],
   '/sociedad': ['dashboard'],
   '/territorio': ['dashboard', 'mapa'],
   '/datos': ['dataset', 'catalogo'],
@@ -355,6 +355,11 @@ function registerBlocks(): SearchEntry[] {
     'Últimas votaciones',
     'Ingresos y gastos · 12m',
     'Resultado fiscal',
+    {
+      title: 'Eventos presidenciales',
+      panelKey: 'eventos-presidenciales',
+      keywords: ['asuncion', 'elecciones', 'presidente', 'cronologia'],
+    },
   ])
   add('panel', '/gobierno/diputados', 'Diputados', [
     'Composición por bloque',
