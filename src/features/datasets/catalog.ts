@@ -93,6 +93,13 @@ import {
   fetchEjecucionAnio,
   fetchEjecucionIndex,
 } from '@/services/ejecucion-provincial'
+import {
+  PRESUPUESTO_ENDPOINTS,
+  fetchPresupuestoEjecucion,
+  fetchPresupuestoFinalidad,
+  fetchPresupuestoProvinciasAnio,
+  fetchPresupuestoProvinciasIndex,
+} from '@/services/presupuesto'
 import { API_BASE_URL, GEOREF_API_URL, SERIES_API_URL, seriesGet } from '@/services/api'
 import type { DolarCasa } from '@/types/economia'
 import type { SeriesBundle } from '@/types/sociedad'
@@ -766,6 +773,97 @@ export const DATASETS: DatasetDefinition[] = [
           ars_millones: r.arsMillones,
         })),
       ]
+    },
+  },
+  {
+    id: 'presupuesto-ejecucion',
+    name: 'Ejecución del presupuesto nacional',
+    category: 'Gobierno',
+    description: 'Crédito presupuestado, vigente, devengado, pagado y recursos percibidos por año',
+    agency: 'ArgentinaDatos',
+    originalSource: 'Ministerio de Economía – Presupuesto Abierto (DGSIAF)',
+    endpointUrl: PRESUPUESTO_ENDPOINTS.ejecucion,
+    frequency: 'Anual',
+    unit: 'millones de pesos',
+    coverage: 'Administración nacional, desde 2004',
+    docsUrl: `${DOCS.argentinaDatos}operations/get-finanzas-presupuesto-ejecucion`,
+    chartable: true,
+    fetcher: async () => {
+      const data = await fetchPresupuestoEjecucion()
+      return data.serie.map((row) => ({
+        fecha: `${row.anio}-12-31`,
+        anio: row.anio,
+        creditoPresupuestado: row.creditoPresupuestado,
+        creditoVigente: row.creditoVigente,
+        creditoDevengado: row.creditoDevengado,
+        creditoPagado: row.creditoPagado,
+        recursosPercibidos: row.recursosPercibidos,
+        pib: row.pib,
+        devengadoPctPib: row.devengadoPctPib,
+        cerPromedioAnio: row.cerPromedioAnio,
+        parcial: row.parcial,
+        corte: row.corte ?? null,
+      }))
+    },
+  },
+  {
+    id: 'presupuesto-finalidad',
+    name: 'Gasto nacional por finalidad',
+    category: 'Gobierno',
+    description: 'Devengado anual por finalidad y función del presupuesto nacional',
+    agency: 'ArgentinaDatos',
+    originalSource: 'Ministerio de Economía – Presupuesto Abierto (DGSIAF)',
+    endpointUrl: PRESUPUESTO_ENDPOINTS.finalidad,
+    frequency: 'Anual',
+    unit: 'millones de pesos',
+    coverage: 'Administración nacional, desde 2004',
+    docsUrl: `${DOCS.argentinaDatos}operations/get-finanzas-presupuesto-finalidad`,
+    chartable: false,
+    fetcher: async () => {
+      const data = await fetchPresupuestoFinalidad()
+      return data.serie.flatMap((year) =>
+        year.finalidades.map((item) => ({
+          fecha: `${year.anio}-12-31`,
+          anio: year.anio,
+          finalidadId: item.id,
+          finalidad: item.nombre,
+          devengado: item.devengado,
+          parcial: year.parcial,
+        })),
+      )
+    },
+  },
+  {
+    id: 'presupuesto-provincias',
+    name: 'Gasto nacional por provincia',
+    category: 'Territorio',
+    description:
+      'Presupuestado, vigente, devengado y pagado del gasto nacional clasificado por provincia',
+    agency: 'ArgentinaDatos',
+    originalSource: 'Ministerio de Economía – Presupuesto Abierto (DGSIAF) / INDEC',
+    endpointUrl: PRESUPUESTO_ENDPOINTS.provincias,
+    frequency: 'Anual',
+    unit: 'millones de pesos',
+    coverage: 'Jurisdicciones provinciales, desde 2004',
+    docsUrl: `${DOCS.argentinaDatos}operations/get-finanzas-presupuesto-provincias`,
+    chartable: false,
+    fetcher: async () => {
+      const index = await fetchPresupuestoProvinciasIndex()
+      const years = await Promise.all(index.anios.map((anio) => fetchPresupuestoProvinciasAnio(anio)))
+      return years.flatMap((year) =>
+        year.provincias.map((row) => ({
+          fecha: `${year.anio}-12-31`,
+          anio: year.anio,
+          id: row.id,
+          nombre: row.nombre,
+          presupuestado: row.presupuestado,
+          vigente: row.vigente,
+          devengado: row.devengado,
+          pagado: row.pagado,
+          poblacion: row.poblacion,
+          parcial: year.parcial,
+        })),
+      )
     },
   },
   {

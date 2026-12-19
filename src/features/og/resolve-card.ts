@@ -53,6 +53,21 @@ import {
   toLetraRows,
 } from '@/services/economia'
 import { fetchCer, fetchEjecucionAnio, fetchEjecucionIndex } from '@/services/ejecucion-provincial'
+import {
+  fetchPresupuestoEjecucion,
+  fetchPresupuestoFinalidad,
+  fetchPresupuestoProvinciasAnio,
+  fetchPresupuestoProvinciasIndex,
+} from '@/services/presupuesto'
+import {
+  finalidadTotal,
+  finalidadYear,
+  formatShare,
+  latestClosedEjecucion,
+  latestClosedYearFromList,
+  provinceShortName as gastoProvinceShortName,
+} from '@/features/gobierno/lib/presupuesto'
+import { formatMillionScale } from '@/lib/format'
 import { fetchFeriados } from '@/services/feriados'
 import { fetchPrestamosPersonales, toPrestamoPersonalRows } from '@/services/finanzas'
 import { fetchDepartamentosIndice } from '@/services/geo'
@@ -490,6 +505,19 @@ async function resolveDelitosRanking(top: number): Promise<OgCard | null> {
   }
 }
 
+async function loadGastoNacionalYear() {
+  const index = await memoFetch('presupuesto-prov-index', () => fetchPresupuestoProvinciasIndex())
+  if (!index?.anios.length) return null
+  const years = await Promise.all(
+    index.anios.slice(-3).map((anio) =>
+      memoFetch(`presupuesto-provs-${anio}`, () => fetchPresupuestoProvinciasAnio(anio)),
+    ),
+  )
+  const loaded = years.filter((year): year is NonNullable<typeof year> => year != null)
+  const closed = latestClosedYearFromList(loaded)
+  return loaded.find((year) => year.anio === closed) ?? loaded.at(-1) ?? null
+}
+
 async function loadFiscalYear() {
   const index = await memoFetch('ejecucion-index', () => fetchEjecucionIndex())
   if (!index?.anios.length) return null
@@ -841,6 +869,63 @@ async function resolveRankingSelector(
         caption: `Calendario ${year}`,
       }
     }
+    case 'presupuesto-finalidades': {
+      const [ejecucion, finalidad] = await Promise.all([
+        memoFetch('presupuesto-ejecucion', () => fetchPresupuestoEjecucion()),
+        memoFetch('presupuesto-finalidad', () => fetchPresupuestoFinalidad()),
+      ])
+      const closed = latestClosedEjecucion(ejecucion ?? undefined)
+      if (!finalidad || !closed) return null
+      const year = finalidadYear(finalidad, closed.anio)
+      if (!year) return null
+      const total = finalidadTotal(year)
+      if (total == null || total <= 0) return null
+      const ranked = [...year.finalidades].sort((a, b) => b.devengado - a.devengado)
+      const items = ranked.slice(0, top).map((item) => ({
+        label: item.nombre,
+        value: (item.devengado / total) * 100,
+        note: formatShare((item.devengado / total) * 100),
+      }))
+      if (items.length === 0) return null
+      const social = ranked.find((item) => item.id === 3)
+      return {
+        kind: 'ranking',
+        kpi: {
+          label: `Devengado ${closed.anio}`,
+          valueText: formatMillionScale(closed.creditoDevengado),
+          caption:
+            social != null
+              ? `Servicios sociales ${formatShare((social.devengado / total) * 100)}`
+              : undefined,
+        },
+        items,
+        caption: `Participación del gasto por finalidad · ${closed.anio}`,
+      }
+    }
+    case 'gasto-nacional-provincias': {
+      const year = await loadGastoNacionalYear()
+      if (!year) return null
+      const ranked = [...year.provincias].sort((a, b) => b.devengado - a.devengado)
+      const items = ranked.slice(0, top).map((row) => ({
+        label: gastoProvinceShortName(row.id, row.nombre),
+        value: row.devengado,
+        note: formatMillionScale(row.devengado),
+      }))
+      if (items.length === 0) return null
+      const topRow = ranked[0]
+      return {
+        kind: 'ranking',
+        kpi: topRow
+          ? {
+              label: gastoProvinceShortName(topRow.id, topRow.nombre),
+              valueText: formatMillionScale(topRow.devengado),
+              caption: `Devengado ${year.anio}`,
+            }
+          : undefined,
+        items,
+        caption: `Devengado ${year.anio} · millones de pesos`,
+      }
+    }
     case 'dataset': {
       const id = route.split('/')[2]
       return id ? resolveDatasetRanking(decodeURIComponent(id), top) : null
@@ -879,6 +964,28 @@ async function resolveMapSelector(selector: OgMapSelector): Promise<OgCard | nul
         id: p.id,
         value: p.resultadoFinanciero,
       })),
+    }
+  }
+
+  if (selector === 'gasto-nacional') {
+    const year = await loadGastoNacionalYear()
+    const ranking = await resolveRankingSelector(
+      'gasto-nacional-provincias',
+      5,
+      '/territorio/mapa-gasto',
+    )
+    if (!year) return ranking
+    const regions = year.provincias
+      .filter((row) => Number.isFinite(row.devengado))
+      .map((row) => ({ id: row.id, value: row.devengado }))
+    if (regions.length === 0) return ranking
+    return {
+      kind: 'map',
+      kpi: ranking?.kind === 'ranking' ? ranking.kpi : undefined,
+      items: ranking?.kind === 'ranking' ? ranking.items : [],
+      caption: ranking?.kind === 'ranking' ? ranking.caption : `Devengado ${year.anio}`,
+      palette: 'blues',
+      regions,
     }
   }
 

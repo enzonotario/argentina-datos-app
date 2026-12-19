@@ -40,6 +40,8 @@ export interface TimeSeriesSeries {
   symbolSize?: number
   /** Draw order; higher values paint on top. */
   z?: number
+  /** Stack this series with others that share the same stack id. */
+  stack?: string
 }
 
 interface TimeSeriesChartProps {
@@ -103,6 +105,8 @@ interface TimeSeriesChartProps {
    * Only series with a numeric value at `date` are passed.
    */
   tooltipFormatter?: (date: string, items: TimeSeriesTooltipItem[]) => string
+  /** Fired when a series point or bar is clicked. */
+  onSeriesClick?: (seriesId: string, date: string) => void
 }
 
 export interface TimeSeriesTooltipItem {
@@ -444,6 +448,7 @@ function TimeSeriesChartView({
   seriesEndImageSpread = true,
   presidentialBands: _presidentialBands = false,
   tooltipFormatter,
+  onSeriesClick,
   mandatos,
   portraits,
 }: TimeSeriesChartViewProps) {
@@ -804,6 +809,7 @@ function TimeSeriesChartView({
             data: values,
             itemStyle: { color },
             barMaxWidth: 18,
+            ...(s.stack ? { stack: s.stack } : {}),
           }
         }
 
@@ -880,9 +886,10 @@ function TimeSeriesChartView({
             type === 'area'
               ? {
                   color,
-                  opacity: 0.12,
+                  opacity: s.stack ? 0.72 : 0.12,
                 }
               : undefined,
+          ...(s.stack ? { stack: s.stack } : {}),
           markPoint,
         }
       }),
@@ -965,6 +972,24 @@ function TimeSeriesChartView({
         style={{ height: '100%', width: '100%' }}
         notMerge
         opts={{ renderer: 'canvas' }}
+        onEvents={
+          onSeriesClick
+            ? {
+                click: (params: {
+                  seriesId?: string
+                  seriesName?: string
+                  name?: string
+                }) => {
+                  const match = series.find(
+                    (item) =>
+                      item.id === params.seriesId || item.name === params.seriesName,
+                  )
+                  if (!match || !params.name) return
+                  onSeriesClick(match.id, params.name)
+                },
+              }
+            : undefined
+        }
         onChartReady={(chart) => {
           // Allow native contextmenu to bubble (panel share menu).
           chart.getZr().off('contextmenu')

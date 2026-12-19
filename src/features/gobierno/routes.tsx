@@ -45,6 +45,14 @@ export function createGobiernoRoutes(parent: AnyRoute) {
     }),
     createRoute({
       getParentRoute: () => parent,
+      path: '/gobierno/presupuesto-nacional',
+      component: lazyRouteComponent(
+        () => import('@/features/gobierno/PresupuestoNacionalPage'),
+        'PresupuestoNacionalPage',
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => parent,
       path: '/gobierno/ingresos-gastos',
       component: lazyRouteComponent(
         () => import('@/features/gobierno/IngresosGastosPage'),

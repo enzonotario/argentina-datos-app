@@ -175,6 +175,13 @@ const PAGE_DEFS: PageDef[] = [
       })),
   },
   {
+    path: '/gobierno/presupuesto-nacional',
+    load: () =>
+      import('@/features/gobierno/PresupuestoNacionalPage').then((m) => ({
+        default: m.PresupuestoNacionalPage,
+      })),
+  },
+  {
     path: '/gobierno/ingresos-gastos',
     load: () =>
       import('@/features/gobierno/IngresosGastosPage').then((m) => ({
@@ -249,6 +256,13 @@ const PAGE_DEFS: PageDef[] = [
     load: () =>
       import('@/features/territorio/MapaFiscalPage').then((m) => ({
         default: m.MapaFiscalPage,
+      })),
+  },
+  {
+    path: '/territorio/mapa-gasto',
+    load: () =>
+      import('@/features/territorio/MapaGastoNacionalPage').then((m) => ({
+        default: m.MapaGastoNacionalPage,
       })),
   },
   {

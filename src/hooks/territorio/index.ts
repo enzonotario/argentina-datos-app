@@ -21,3 +21,9 @@ export {
   useEjecucionSerie,
   useEjecucionYears,
 } from '@/hooks/territorio/useEjecucionProvincial'
+export {
+  usePresupuestoProvinciaSerie,
+  usePresupuestoProvinciasAnio,
+  usePresupuestoProvinciasIndex,
+  usePresupuestoProvinciasYears,
+} from '@/hooks/territorio/usePresupuestoProvincias'

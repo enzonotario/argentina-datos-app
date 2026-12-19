@@ -144,6 +144,8 @@ export type OgSeriesSelector =
 export type OgRankingSelector =
   | 'delitos-departamentos'
   | 'fiscal-surplus-deficit'
+  | 'presupuesto-finalidades'
+  | 'gasto-nacional-provincias'
   | 'provincias-poblacion'
   | 'bloques-diputados'
   | 'bloques-senadores'
@@ -162,7 +164,11 @@ export type OgRankingSelector =
 
 export type OgMultiSeriesSelector = 'dolar-casas' | 'inflacion-dual' | 'monetario-tasas'
 
-export type OgMapSelector = 'provincias-poblacion' | 'fiscal-resultado' | 'delitos-provincias'
+export type OgMapSelector =
+  | 'provincias-poblacion'
+  | 'fiscal-resultado'
+  | 'delitos-provincias'
+  | 'gasto-nacional'
 
 /** One OG spec per page: kind + data selector. */
 export type OgPageSpec =

@@ -72,6 +72,13 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
   '/gobierno/senadores': ['congreso', 'senado'],
   '/gobierno/votaciones': ['actas'],
   '/gobierno/presupuesto': ['fiscal'],
+  '/gobierno/presupuesto-nacional': [
+    'gasto',
+    'finalidad',
+    'devengado',
+    'ejecucion',
+    'pib',
+  ],
   '/gobierno/ingresos-gastos': ['fiscal', 'imig'],
   '/gobierno/presidencia': ['presidente', 'icg', 'confianza', 'mandato'],
   '/gobierno/elecciones': [
@@ -97,6 +104,14 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
     'superavit',
     'hacienda',
     'ejecucion',
+  ],
+  '/territorio/mapa-gasto': [
+    'mapa',
+    'gasto',
+    'presupuesto',
+    'provincias',
+    'devengado',
+    'nacional',
   ],
   '/territorio/delitos': ['mapa', 'delito', 'snic', 'seguridad', 'crimen'],
 }
@@ -534,6 +549,30 @@ function registerBlocks(): SearchEntry[] {
     'Serie mensual',
     'Metadatos de fuente',
   ])
+  add('card', '/gobierno/presupuesto-nacional', 'Presupuesto nacional', [
+    { title: 'Devengado último cerrado', panelKey: 'devengado-ultimo-cerrado' },
+    { title: 'Variación real', panelKey: 'variacion-real-devengado' },
+    { title: 'Servicios sociales', panelKey: 'share-servicios-sociales' },
+    { title: 'Año parcial', panelKey: 'devengado-parcial' },
+  ])
+  add('panel', '/gobierno/presupuesto-nacional', 'Presupuesto nacional', [
+    'Presupuesto nacional',
+    {
+      title: 'Funciones de la finalidad',
+      panelKey: 'funciones-finalidad',
+      keywords: ['funcion', 'finalidad'],
+    },
+    {
+      title: 'Presupuesto y ejecución',
+      panelKey: 'presupuesto-vs-ejecucion',
+      keywords: ['vigente', 'presupuestado', 'devengado'],
+    },
+    {
+      title: 'Recursos y gasto',
+      panelKey: 'recursos-vs-gasto',
+      keywords: ['resultado', 'recursos'],
+    },
+  ])
   add('panel', '/gobierno/ingresos-gastos', 'Ingresos/gastos', ['Flujo fiscal'])
   add('card', '/gobierno/presidencia', 'Presidencia', [
     {
@@ -644,6 +683,28 @@ function registerBlocks(): SearchEntry[] {
       title: 'Ranking provincial',
       panelKey: 'ranking-fiscal-provincial',
       keywords: ['ranking'],
+    },
+  ])
+  add('card', '/territorio/mapa-gasto', 'Mapa del gasto', [
+    { title: 'Mayor valor', panelKey: 'mayor-valor-gasto-nacional' },
+    { title: 'Menor valor', panelKey: 'menor-valor-gasto-nacional' },
+    { title: 'Jurisdicciones', panelKey: 'jurisdicciones-gasto-nacional' },
+  ])
+  add('panel', '/territorio/mapa-gasto', 'Mapa del gasto', [
+    {
+      title: 'Mapa del gasto nacional',
+      panelKey: 'mapa-gasto-nacional',
+      keywords: ['coropleta', 'provincias', 'devengado'],
+    },
+    {
+      title: 'Ranking provincial',
+      panelKey: 'ranking-gasto-nacional',
+      keywords: ['ranking'],
+    },
+    {
+      title: 'Fuera del mapa',
+      panelKey: 'gasto-nacional-fuera-mapa',
+      keywords: ['nacional', 'interprovincial', 'no clasificado', 'caba'],
     },
   ])
   add('card', '/territorio/delitos', 'Delitos', [

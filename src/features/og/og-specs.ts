@@ -45,6 +45,11 @@ export const OG_SPECS: Record<string, OgPageSpec> = {
   '/gobierno/senadores': { kind: 'ranking', selector: 'bloques-senadores', top: 5 },
   '/gobierno/votaciones': { kind: 'text' },
   '/gobierno/presupuesto': { kind: 'series', selector: 'fiscal-primario', points: 36 },
+  '/gobierno/presupuesto-nacional': {
+    kind: 'ranking',
+    selector: 'presupuesto-finalidades',
+    top: 5,
+  },
   '/gobierno/ingresos-gastos': { kind: 'series', selector: 'fiscal-primario', points: 24 },
   '/gobierno/presidencia': { kind: 'series', selector: 'confianza-gobierno', points: 36 },
   '/gobierno/elecciones': { kind: 'ranking', selector: 'elecciones', top: 5 },
@@ -71,6 +76,7 @@ export const OG_SPECS: Record<string, OgPageSpec> = {
   },
   '/territorio/provincias': { kind: 'map', selector: 'provincias-poblacion' },
   '/territorio/mapa-fiscal': { kind: 'map', selector: 'fiscal-resultado' },
+  '/territorio/mapa-gasto': { kind: 'map', selector: 'gasto-nacional' },
   '/territorio/delitos': { kind: 'ranking', selector: 'delitos-departamentos', top: 5 },
 
   '/datos': { kind: 'ranking', selector: 'datasets-count', top: 5 },

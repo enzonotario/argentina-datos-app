@@ -119,7 +119,11 @@ No `openapi.json` was present in this dashboard worktree.
 | Holidays | `https://api.argentinadatos.com/v1/feriados/{año}` | Official calendar / AD | Annual | 2026 list complete | Yes | `{ fecha: string; tipo: string; nombre: string }` |
 | Bank holidays | `https://api.argentinadatos.com/v1/feriados-bancarios/{año}` | BCRA calendar / AD | Annual | 2026 | Yes | `{ fecha: string; nombre: string }` |
 | Budget execution (approx.) | Use fiscal series above (IMIG primary/financial) | Hacienda | Monthly | `2026-09-01` | Yes | `SerieGobAr` |
-| Detailed presupuesto / ejecución presupuestaria portal | — | MECON / Hacienda open data (not a single free CORS JSON verified here) | — | — | **Gap** | — |
+| National budget execution | `https://api.argentinadatos.com/v1/finanzas/presupuesto/ejecucion` | Ministerio de Economía – Presupuesto Abierto (DGSIAF) / AD | Annual | 2004–2026 (current year partial) | Yes | `{ serie: [{ anio, creditoPresupuestado, creditoVigente, creditoDevengado, creditoPagado, recursosPercibidos, pib, devengadoPctPib, cerPromedioAnio, parcial, corte? }] }` |
+| National spending by finalidad | `https://api.argentinadatos.com/v1/finanzas/presupuesto/finalidad` | Ministerio de Economía – Presupuesto Abierto (DGSIAF) / AD | Annual | 2004–2026 | Yes | `{ serie: [{ anio, parcial, finalidades: [{ id, nombre, devengado, funciones: [{ id, nombre, devengado }] }] }] }` |
+| National spending by province (index) | `https://api.argentinadatos.com/v1/finanzas/presupuesto/provincias` | DGSIAF / AD | Annual | years `2004`–`2026` | Yes | `{ anios, provincias, otros, nota }` |
+| National spending by province (year) | `https://api.argentinadatos.com/v1/finanzas/presupuesto/provincias/{anio}` | DGSIAF, INDEC, BCRA / AD | Annual | 2025 closed; 2026 partial | Yes | `{ anio, parcial, cerPromedioAnio, provincias: [{ id, nombre, presupuestado, vigente, devengado, pagado, poblacion }], otros, totales, nota }` |
+| National spending by province (series) | `https://api.argentinadatos.com/v1/finanzas/presupuesto/provincias/series/{id}` | DGSIAF / AD | Annual | 2004–2026 | Yes | `{ id, nombre, serie: [{ anio, presupuestado, vigente, devengado, pagado, poblacion, cerPromedioAnio }] }` |
 
 ---
 
@@ -162,6 +166,8 @@ From OpenAPI (`docs/public/openapi.json`), all `GET` paths under `https://api.ar
 **Finanzas índices:** `/v1/finanzas/indices/inflacion`, `inflacionInteranual`, `uva`, `cer`, `riesgo-pais`, `riesgo-pais/actual`, `riesgo-pais/ultimo`  
 
 **Finanzas provincias:** `/v1/finanzas/provincias/ejecucion`, `/v1/finanzas/provincias/ejecucion/{anio}`, `/v1/finanzas/provincias/ejecucion/series/{id}`  
+
+**Finanzas presupuesto:** `/v1/finanzas/presupuesto/ejecucion`, `/v1/finanzas/presupuesto/finalidad`, `/v1/finanzas/presupuesto/provincias`, `/v1/finanzas/presupuesto/provincias/{anio}`, `/v1/finanzas/presupuesto/provincias/series/{id}`  
 
 **Finanzas tasas / crédito / productos:** `tasas/depositos30Dias`, `plazoFijo`, `plazoFijoUsd`, `plazoFijoPrecancelable`, `plazoFijoUvaPagoPeriodico`, `bonos-cer`, `cauciones/ars`, `cauciones/usd`, `creditos/hipotecariosUva`, `prestamosPersonales`, `prestamosPersonalesBcra`, `cuentas-remuneradas-usd`, `rendimientos`, `rendimientos/{entidad}`, `remesas`, `fal`, `criptopesos`, `mcp`, `brokers/comisiones`, `cobros/comisiones`  
 
@@ -208,7 +214,7 @@ Approximate AD update cadence (from live dates + product knowledge): FX/risk/UVA
 
 | Plan need | Status |
 |-----------|--------|
-| **Detailed presupuesto / ejecución presupuestaria** (MECON portal-style) | No single verified free CORS API; IMIG fiscal results are a partial proxy only |
+| **Detailed presupuesto / ejecución presupuestaria** (MECON portal-style) | Available via ArgentinaDatos `/v1/finanzas/presupuesto/*` (ejecución, finalidad, provincias) |
 | **Public debt (timely)** | Series `161.1_TL_DEUDRAL_0_0_28` works but last point `2024-04-01` — too stale for a KPI; need MECON debt bulletins / another feed |
 | **Hard-currency sovereign bonds / letras curve** | **Prices** via Data912 `arg_bonds` (indicativo); **TIR/yield curve** still a gap (no verified cash-flow schedule) |
 | **Indigence incidence % (modern national)** | Series API has poverty incidence + indigency *lines*, not a current TOTAL indigency rate series |
