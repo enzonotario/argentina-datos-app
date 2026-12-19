@@ -257,11 +257,6 @@ function registerBlocks(): SearchEntry[] {
       panelKey: 'rem-dashboard',
       keywords: ['ultimo', 'informe', 'expectativas'],
     },
-    {
-      title: 'Índice REM',
-      panelKey: 'rem-indice',
-      keywords: ['catalogo', 'informes'],
-    },
   ])
   add('panel', '/economia/tipo-de-cambio', 'Tipo de cambio', [
     'Tipo de cambio',
