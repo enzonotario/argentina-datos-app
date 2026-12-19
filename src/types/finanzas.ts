@@ -263,6 +263,20 @@ export interface FciFondoRow {
   fecha: string | null
 }
 
+const BrokerComisionMetadataSchema = z
+  .object({
+    fuenteUrl: z.string().nullable().optional(),
+    celdaOriginal: z.string().nullable().optional(),
+    notas: z.string().nullable().optional(),
+    mercado: z.string().nullable().optional(),
+    comisionMinimaMoneda: z.string().nullable().optional(),
+    factorInternet: z.number().nullable().optional(),
+    membresiaCondicional: z.boolean().nullable().optional(),
+    membresiaPeriodo: z.string().nullable().optional(),
+    tasaPublicada: z.number().nullable().optional(),
+  })
+  .passthrough()
+
 export const BrokerComisionSchema = z
   .object({
     entidad: z.string(),
@@ -273,11 +287,18 @@ export const BrokerComisionSchema = z
     canal: z.string().nullable().optional(),
     plan: z.string().nullable().optional(),
     tasa: z.number().nullable().optional(),
+    tasaBase: z.string().nullable().optional(),
+    tasaAnualEquivalente: z.number().nullable().optional(),
     tasaEsTope: z.boolean().nullable().optional(),
     incluyeIva: z.boolean().nullable().optional(),
     ivaAdicional: z.boolean().nullable().optional(),
+    prorrateoDias: z.number().nullable().optional(),
     comisionMinima: z.number().nullable().optional(),
+    membresiaMensual: z.number().nullable().optional(),
+    membresiaIvaAdicional: z.boolean().nullable().optional(),
     derechoMercado: z.number().nullable().optional(),
+    enlace: z.string().nullable().optional(),
+    metadata: BrokerComisionMetadataSchema.optional(),
   })
   .passthrough()
 export type BrokerComision = z.infer<typeof BrokerComisionSchema>
@@ -291,12 +312,36 @@ export type BrokerComisionesResponse = z.infer<typeof BrokerComisionesResponseSc
 export interface BrokerComisionRow {
   id: string
   entidad: string
+  /** Raw product slug (`acciones`, `alquiler_titulos`, …). */
   producto: string
+  productoLabel: string
   plan: string | null
+  planLabel: string
   moneda: string | null
+  operacion: string | null
+  operacionLabel: string
   tasaPercent: number | null
   derechoMercadoPercent: number | null
+  /** Compact conditions that distinguish otherwise identical-looking rows. */
+  detalle: string
 }
+
+const CobroComisionMetadataSchema = z
+  .object({
+    fuenteUrl: z.string().nullable().optional(),
+    celdaOriginal: z.string().nullable().optional(),
+    adquirente: z.string().nullable().optional(),
+    grupoProvincial: z.string().nullable().optional(),
+    marca: z.string().nullable().optional(),
+    medioOriginal: z.string().nullable().optional(),
+    plazosHabiles: z
+      .union([z.string(), z.number(), z.array(z.number())])
+      .nullable()
+      .optional(),
+    tambienAplicaA: z.array(z.string()).nullable().optional(),
+    tituloOriginal: z.string().nullable().optional(),
+  })
+  .passthrough()
 
 export const CobroComisionSchema = z
   .object({
@@ -308,7 +353,16 @@ export const CobroComisionSchema = z
     arancel: z.number().nullable().optional(),
     arancelEsTope: z.boolean().nullable().optional(),
     acreditacionLabel: z.string().nullable().optional(),
+    acreditacionPlazoHabiles: z.number().nullable().optional(),
+    acreditacionTipo: z.string().nullable().optional(),
+    incluyeIva: z.boolean().nullable().optional(),
+    ivaAdicional: z.boolean().nullable().optional(),
+    condiciones: z.string().nullable().optional(),
+    vigenciaDesde: z.string().nullable().optional(),
+    vigenciaHasta: z.string().nullable().optional(),
     moneda: z.string().nullable().optional(),
+    enlace: z.string().nullable().optional(),
+    metadata: CobroComisionMetadataSchema.optional(),
   })
   .passthrough()
 export type CobroComision = z.infer<typeof CobroComisionSchema>
@@ -324,8 +378,12 @@ export interface CobroComisionRow {
   entidad: string
   producto: string
   canal: string | null
+  canalLabel: string
+  medioPago: string | null
+  medioLabel: string
   arancelPercent: number | null
   acreditacion: string | null
+  detalle: string
 }
 
 export const FalAlternativaSchema = z
