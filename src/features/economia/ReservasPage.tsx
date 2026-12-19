@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
-import { DashboardTable } from '@/components/tables/DashboardTable'
+import { HistorialTable } from '@/components/tables/HistorialTable'
 import { DetailPageShell } from '@/features/economia/components/DetailPageShell'
 import { filterByRange } from '@/features/economia/lib/range'
 import { computeSeriesStats, toDatedValues } from '@/features/economia/lib/stats'
@@ -19,10 +19,7 @@ export function ReservasPage() {
     [reservas.data, range],
   )
 
-  const stats = useMemo(
-    () => computeSeriesStats(toDatedValues(filtered)),
-    [filtered],
-  )
+  const stats = useMemo(() => computeSeriesStats(toDatedValues(filtered)), [filtered])
 
   const series = useMemo(
     () => [
@@ -36,10 +33,7 @@ export function ReservasPage() {
     [filtered],
   )
 
-  const tableRows = useMemo(
-    () => [...(reservas.data ?? [])].reverse(),
-    [reservas.data],
-  )
+  const tableRows = useMemo(() => [...(reservas.data ?? [])].reverse(), [reservas.data])
 
   const columns = useMemo<ColumnDef<ReservaPunto>[]>(
     () => [
@@ -77,9 +71,7 @@ export function ReservasPage() {
       csvRows={tableRows.map((r) => ({ fecha: r.fecha, valor: r.valor }))}
       chartLoading={reservas.isLoading}
       chartError={reservas.isError ? 'No se pudo cargar reservas' : null}
-      chartEmpty={
-        !reservas.isLoading && !reservas.isError && filtered.length === 0
-      }
+      chartEmpty={!reservas.isLoading && !reservas.isError && filtered.length === 0}
       chart={
         <TimeSeriesChart
           series={series}
@@ -88,8 +80,8 @@ export function ReservasPage() {
           formatValue={formatMillionScale}
         />
       }
-      table={
-        <DashboardTable
+      historial={
+        <HistorialTable
           data={tableRows}
           columns={columns}
           initialSorting={[{ id: 'fecha', desc: true }]}

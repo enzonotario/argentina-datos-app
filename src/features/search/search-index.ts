@@ -252,7 +252,6 @@ function registerBlocks(): SearchEntry[] {
       panelKey: 'inflacion-acumulada-presidentes',
       keywords: ['mandato', 'presidente', 'acumulada'],
     },
-    'Historial',
   ])
   add('panel', '/economia/rem', 'REM', [
     {
@@ -417,14 +416,10 @@ function registerBlocks(): SearchEntry[] {
       keywords: ['cierre', 'ultimo'],
     },
   ])
-  add('panel', '/economia/riesgo-pais', 'Riesgo país', ['Riesgo país', 'Historial'])
-  add('panel', '/economia/reservas', 'Reservas', [
-    'Reservas internacionales',
-    'Historial',
-  ])
+  add('panel', '/economia/riesgo-pais', 'Riesgo país', ['Riesgo país'])
+  add('panel', '/economia/reservas', 'Reservas', ['Reservas internacionales'])
   add('panel', '/economia/actividad-economica', 'Actividad', [
     'Actividad económica',
-    'Historial',
     'EMAE YoY',
   ])
   add('panel', '/economia/bonos', 'Bonos CER', ['Bonos CER'])
@@ -550,7 +545,13 @@ function registerBlocks(): SearchEntry[] {
       keywords: ['mandato', 'timeline', 'presidente'],
     },
   ])
-  const ELECCIONES_KEYWORDS = ['polymarket', 'predicciones', 'apuestas', 'milei', 'kicillof']
+  const ELECCIONES_KEYWORDS = [
+    'polymarket',
+    'predicciones',
+    'apuestas',
+    'milei',
+    'kicillof',
+  ]
   add('card', '/gobierno/elecciones', 'Elecciones 2027', [
     {
       title: 'Favorito · Presidente 2027',
@@ -599,14 +600,12 @@ function registerBlocks(): SearchEntry[] {
     'Salarios',
     'Indicadores sociales',
   ])
-  add('panel', '/sociedad/empleo', 'Empleo', ['Empleo', 'Historial'])
+  add('panel', '/sociedad/empleo', 'Empleo', ['Empleo'])
   add('panel', '/sociedad/pobreza', 'Pobreza', [
     'Pobreza',
-    'Historial',
     'Líneas de pobreza e indigencia',
-    'Líneas · historial',
   ])
-  add('panel', '/sociedad/poblacion', 'Población', ['Población', 'Historial'])
+  add('panel', '/sociedad/poblacion', 'Población', ['Población'])
   add('panel', '/sociedad/feriados', 'Feriados', [
     {
       title: 'Feriados del año',

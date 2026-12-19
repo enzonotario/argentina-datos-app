@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
 import { DashboardPanel } from '@/components/panels/DashboardPanel'
-import { ChangeCell, DashboardTable } from '@/components/tables/DashboardTable'
+import { ChangeCell } from '@/components/tables/DashboardTable'
+import { HistorialTable } from '@/components/tables/HistorialTable'
 import { DetailPageShell } from '@/features/economia/components/DetailPageShell'
 import { filterByRange } from '@/features/economia/lib/range'
 import { computeSeriesStats, toDatedValues } from '@/features/economia/lib/stats'
@@ -36,10 +37,7 @@ export function ActividadEconomicaPage() {
   const filtered = useMemo(() => filterByRange(points, range), [points, range])
   const yoyFiltered = useMemo(() => filterByRange(yoy, range), [yoy, range])
 
-  const stats = useMemo(
-    () => computeSeriesStats(toDatedValues(filtered)),
-    [filtered],
-  )
+  const stats = useMemo(() => computeSeriesStats(toDatedValues(filtered)), [filtered])
 
   const levelSeries = useMemo(
     () => [
@@ -67,13 +65,11 @@ export function ActividadEconomicaPage() {
 
   const tableRows = useMemo<EmaeRow[]>(
     () =>
-      [...points]
-        .reverse()
-        .map((p) => ({
-          date: p.date,
-          value: p.value,
-          yoy: yoyByDate.get(p.date) ?? null,
-        })),
+      [...points].reverse().map((p) => ({
+        date: p.date,
+        value: p.value,
+        yoy: yoyByDate.get(p.date) ?? null,
+      })),
     [points, yoyByDate],
   )
 
@@ -131,13 +127,13 @@ export function ActividadEconomicaPage() {
       chart={
         <div className="space-y-3">
           <TimeSeriesChart series={levelSeries} height={260} showLegend={false} />
-          <p className="text-muted-foreground font-mono text-[10px] uppercase tracking-wider">
+          <p className="text-muted-foreground font-mono text-[10px] tracking-wider uppercase">
             Nivel · desestacionalizado
           </p>
         </div>
       }
-      table={
-        <DashboardTable
+      historial={
+        <HistorialTable
           data={tableRows}
           columns={columns}
           initialSorting={[{ id: 'date', desc: true }]}
@@ -150,9 +146,7 @@ export function ActividadEconomicaPage() {
           loading={emaeOriginal.isLoading}
           error={emaeOriginal.isError ? 'No se pudo cargar EMAE original' : null}
           empty={
-            !emaeOriginal.isLoading &&
-            !emaeOriginal.isError &&
-            yoyFiltered.length === 0
+            !emaeOriginal.isLoading && !emaeOriginal.isError && yoyFiltered.length === 0
           }
           sourceName={ECONOMIA_SOURCES.emaeOriginal.agency}
           sourceUrl={ECONOMIA_SOURCES.emaeOriginal.url}

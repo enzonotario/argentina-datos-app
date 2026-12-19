@@ -2,7 +2,7 @@ import { absoluteChangeFromPercent } from '@/lib/change'
 import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
-import { DashboardTable } from '@/components/tables/DashboardTable'
+import { HistorialTable } from '@/components/tables/HistorialTable'
 import { DetailPageShell } from '@/features/economia/components/DetailPageShell'
 import { KpiSlot } from '@/features/economia/components/KpiSlot'
 import { RiesgoPaisUltimoCard } from '@/features/economia/components/RiesgoPaisUltimoCard'
@@ -23,10 +23,7 @@ export function RiesgoPaisPage() {
     [history.data, range],
   )
 
-  const stats = useMemo(
-    () => computeSeriesStats(toDatedValues(filtered)),
-    [filtered],
-  )
+  const stats = useMemo(() => computeSeriesStats(toDatedValues(filtered)), [filtered])
 
   const series = useMemo(
     () => [
@@ -40,10 +37,7 @@ export function RiesgoPaisPage() {
     [filtered],
   )
 
-  const tableRows = useMemo(
-    () => [...(history.data ?? [])].reverse(),
-    [history.data],
-  )
+  const tableRows = useMemo(() => [...(history.data ?? [])].reverse(), [history.data])
 
   const columns = useMemo<ColumnDef<FechaValor>[]>(
     () => [
@@ -56,7 +50,8 @@ export function RiesgoPaisPage() {
         accessorKey: 'valor',
         header: 'Valor (bps)',
         meta: { align: 'right', numeric: true },
-        cell: ({ getValue }) => formatNumber(getValue<number>(), { maximumFractionDigits: 0 }),
+        cell: ({ getValue }) =>
+          formatNumber(getValue<number>(), { maximumFractionDigits: 0 }),
       },
     ],
     [],
@@ -80,9 +75,7 @@ export function RiesgoPaisPage() {
       csvRows={tableRows.map((r) => ({ fecha: r.fecha, valor: r.valor }))}
       chartLoading={history.isLoading}
       chartError={history.isError ? 'No se pudo cargar riesgo país' : null}
-      chartEmpty={
-        !history.isLoading && !history.isError && filtered.length === 0
-      }
+      chartEmpty={!history.isLoading && !history.isError && filtered.length === 0}
       chart={
         <div className="space-y-3">
           <div className="grid max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
@@ -100,18 +93,14 @@ export function RiesgoPaisPage() {
               changeInvert
               changeAsPercent
               changeAsRatio={false}
-              footer={
-                actual.data
-                  ? formatDateTime(actual.data.fechaActualizacion)
-                  : '—'
-              }
+              footer={actual.data ? formatDateTime(actual.data.fechaActualizacion) : '—'}
             />
           </div>
           <TimeSeriesChart series={series} height={300} showLegend={false} />
         </div>
       }
-      table={
-        <DashboardTable
+      historial={
+        <HistorialTable
           data={tableRows}
           columns={columns}
           initialSorting={[{ id: 'fecha', desc: true }]}

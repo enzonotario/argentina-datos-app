@@ -2,16 +2,14 @@ import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
 import { DashboardPanel } from '@/components/panels/DashboardPanel'
-import { ChangeCell, DashboardTable } from '@/components/tables/DashboardTable'
+import { HistorialDialog } from '@/components/panels/HistorialDialog'
+import { ChangeCell } from '@/components/tables/DashboardTable'
+import { HistorialTable } from '@/components/tables/HistorialTable'
 import { DetailPageShell } from '@/features/sociedad/components/DetailPageShell'
 import { displayScale } from '@/features/sociedad/lib/display'
 import { filterByRange, type ChartRange } from '@/features/sociedad/lib/range'
 import { computeDetailStats, toDatedValues } from '@/features/sociedad/lib/stats'
-import {
-  useLineaIndigencia,
-  useLineaPobreza,
-  usePobreza,
-} from '@/hooks/sociedad'
+import { useLineaIndigencia, useLineaPobreza, usePobreza } from '@/hooks/sociedad'
 import { formatCurrency, formatDate, formatNumber } from '@/lib/format'
 import { numericPoints } from '@/services/sociedad'
 
@@ -23,15 +21,20 @@ export function PobrezaPage() {
   const lineaIndigencia = useLineaIndigencia()
 
   const persScaled = useMemo(
-    () => toDatedValues(personas.data?.points ?? [], { scale: displayScale(personas.data) }),
+    () =>
+      toDatedValues(personas.data?.points ?? [], { scale: displayScale(personas.data) }),
     [personas.data],
   )
   const hogScaled = useMemo(
-    () => toDatedValues(hogares.data?.points ?? [], { scale: displayScale(hogares.data) }),
+    () =>
+      toDatedValues(hogares.data?.points ?? [], { scale: displayScale(hogares.data) }),
     [hogares.data],
   )
 
-  const persFiltered = useMemo(() => filterByRange(persScaled, range), [persScaled, range])
+  const persFiltered = useMemo(
+    () => filterByRange(persScaled, range),
+    [persScaled, range],
+  )
   const hogFiltered = useMemo(() => filterByRange(hogScaled, range), [hogScaled, range])
   const stats = useMemo(() => computeDetailStats(persFiltered), [persFiltered])
 
@@ -53,7 +56,9 @@ export function PobrezaPage() {
   }, [lineaPobreza.data, lineaIndigencia.data])
 
   const tableRows = useMemo(() => {
-    const hogMap = new Map(numericPoints(hogares.data?.points ?? []).map((p) => [p.date, p.value]))
+    const hogMap = new Map(
+      numericPoints(hogares.data?.points ?? []).map((p) => [p.date, p.value]),
+    )
     return [...numericPoints(personas.data?.points ?? [])].reverse().map((p, i, arr) => {
       const prev = arr[i + 1]
       return {
@@ -111,14 +116,11 @@ export function PobrezaPage() {
     const indMap = new Map(
       numericPoints(lineaIndigencia.data?.points ?? []).map((p) => [p.date, p.value]),
     )
-    return [...numericPoints(lineaPobreza.data?.points ?? [])]
-      .reverse()
-      .slice(0, 36)
-      .map((p) => ({
-        fecha: p.date,
-        pobreza: p.value,
-        indigencia: indMap.get(p.date) ?? null,
-      }))
+    return [...numericPoints(lineaPobreza.data?.points ?? [])].reverse().map((p) => ({
+      fecha: p.date,
+      pobreza: p.value,
+      indigencia: indMap.get(p.date) ?? null,
+    }))
   }, [lineaPobreza.data, lineaIndigencia.data])
 
   const lineasColumns = useMemo<
@@ -174,8 +176,8 @@ export function PobrezaPage() {
       }
       chartEmpty={!personas.isLoading && !personas.isError && persFiltered.length === 0}
       chart={<TimeSeriesChart series={series} height={320} />}
-      table={
-        <DashboardTable
+      historial={
+        <HistorialTable
           data={tableRows}
           columns={columns}
           initialSorting={[{ id: 'fecha', desc: true }]}
@@ -184,8 +186,8 @@ export function PobrezaPage() {
       extra={
         <div className="space-y-3">
           <p className="text-muted-foreground font-mono text-[10px]">
-            Gap: no hay serie nacional vigente de incidencia de indigencia (%) en Series API;
-            se muestran las líneas monetarias (CBA / CBT) en ARS.
+            Gap: no hay serie nacional vigente de incidencia de indigencia (%) en Series
+            API; se muestran las líneas monetarias (CBA / CBT) en ARS.
           </p>
           <DashboardPanel
             title="Líneas de pobreza e indigencia"
@@ -206,21 +208,30 @@ export function PobrezaPage() {
               !lineaPobreza.isError &&
               (lineaPobreza.data?.points.length ?? 0) === 0
             }
+            actions={
+              <HistorialDialog
+                title="Líneas · historial"
+                csvFilename="lineas-pobreza-indigencia.csv"
+                csvRows={lineasTable.map((r) => ({
+                  fecha: r.fecha,
+                  pobreza: r.pobreza,
+                  indigencia: r.indigencia,
+                }))}
+                sourceName="datos.gob.ar"
+                sourceUrl={lineaPobreza.data?.meta.apiUrl}
+                updatedAt={
+                  numericPoints(lineaPobreza.data?.points ?? []).at(-1)?.date ?? undefined
+                }
+              >
+                <HistorialTable
+                  data={lineasTable}
+                  columns={lineasColumns}
+                  initialSorting={[{ id: 'fecha', desc: true }]}
+                />
+              </HistorialDialog>
+            }
           >
             <TimeSeriesChart series={lineasSeries} height={220} />
-          </DashboardPanel>
-          <DashboardPanel
-            title="Líneas · historial"
-            sourceName="datos.gob.ar"
-            loading={lineaPobreza.isLoading}
-            error={lineaPobreza.isError ? 'Error al cargar líneas' : null}
-            empty={!lineaPobreza.isLoading && lineasTable.length === 0}
-          >
-            <DashboardTable
-              data={lineasTable}
-              columns={lineasColumns}
-              initialSorting={[{ id: 'fecha', desc: true }]}
-            />
           </DashboardPanel>
         </div>
       }

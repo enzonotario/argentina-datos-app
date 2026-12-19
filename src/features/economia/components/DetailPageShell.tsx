@@ -8,6 +8,7 @@ import { CHART_RANGES } from '@/types/economia'
 import { GlossaryText } from '@/components/dashboard/GlossaryText'
 import { SegmentedTabs } from '@/components/dashboard/SegmentedTabs'
 import { DashboardPanel, type PanelSource } from '@/components/panels/DashboardPanel'
+import { HistorialDialog } from '@/components/panels/HistorialDialog'
 
 interface DetailPageShellProps {
   title: string
@@ -31,9 +32,13 @@ interface DetailPageShellProps {
   chartLoading?: boolean
   chartError?: string | null
   chartEmpty?: boolean
-  table: ReactNode
+  /** Inline snapshot table (e.g. latest quotes). Not used for raw history. */
+  table?: ReactNode
   tableTitle?: string
-  /** Optional block rendered between the main chart and the history table. */
+  /** Full raw history table, opened from the chart panel header. */
+  historial?: ReactNode
+  historialTitle?: string
+  /** Optional block rendered between the main chart and any inline table. */
   afterChart?: ReactNode
   extra?: ReactNode
 }
@@ -59,7 +64,9 @@ export function DetailPageShell({
   chartError,
   chartEmpty,
   table,
-  tableTitle = 'Historial',
+  tableTitle,
+  historial,
+  historialTitle = 'Historial',
   afterChart,
   extra,
 }: DetailPageShellProps) {
@@ -119,22 +126,40 @@ export function DetailPageShell({
         updatedAtShowTime={updatedAtShowTime}
         updatedAtPattern={updatedAtPattern}
         contentClassName="p-2"
+        actions={
+          historial ? (
+            <HistorialDialog
+              title={historialTitle}
+              csvFilename={csvFilename}
+              csvRows={csvRows}
+              sources={panelSources}
+              updatedAt={meta.lastDataDate ?? undefined}
+              updatedAtLabel={updatedAtLabel}
+              updatedAtShowTime={updatedAtShowTime}
+              updatedAtPattern={updatedAtPattern}
+            >
+              {historial}
+            </HistorialDialog>
+          ) : undefined
+        }
       >
         {chart}
       </DashboardPanel>
 
       {afterChart}
 
-      <DashboardPanel
-        title={tableTitle}
-        sources={panelSources}
-        updatedAt={meta.lastDataDate ?? undefined}
-        updatedAtLabel={updatedAtLabel}
-        updatedAtShowTime={updatedAtShowTime}
-        updatedAtPattern={updatedAtPattern}
-      >
-        {table}
-      </DashboardPanel>
+      {table ? (
+        <DashboardPanel
+          title={tableTitle ?? title}
+          sources={panelSources}
+          updatedAt={meta.lastDataDate ?? undefined}
+          updatedAtLabel={updatedAtLabel}
+          updatedAtShowTime={updatedAtShowTime}
+          updatedAtPattern={updatedAtPattern}
+        >
+          {table}
+        </DashboardPanel>
+      ) : null}
 
       <SourceMetaBlock meta={meta} />
       {extra}

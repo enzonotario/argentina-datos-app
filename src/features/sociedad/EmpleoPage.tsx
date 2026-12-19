@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
-import { DashboardTable } from '@/components/tables/DashboardTable'
+import { HistorialTable } from '@/components/tables/HistorialTable'
 import { DetailPageShell } from '@/features/sociedad/components/DetailPageShell'
 import { displayScale } from '@/features/sociedad/lib/display'
 import { filterByRange, type ChartRange } from '@/features/sociedad/lib/range'
@@ -27,7 +27,10 @@ export function EmpleoPage() {
     [empleo.data],
   )
   const actScaled = useMemo(
-    () => toDatedValues(actividad.data?.points ?? [], { scale: displayScale(actividad.data) }),
+    () =>
+      toDatedValues(actividad.data?.points ?? [], {
+        scale: displayScale(actividad.data),
+      }),
     [actividad.data],
   )
 
@@ -39,7 +42,12 @@ export function EmpleoPage() {
 
   const series = useMemo(
     () => [
-      { id: 'desempleo', name: 'Desocupación %', type: 'line' as const, data: desFiltered },
+      {
+        id: 'desempleo',
+        name: 'Desocupación %',
+        type: 'line' as const,
+        data: desFiltered,
+      },
       { id: 'empleo', name: 'Empleo %', type: 'line' as const, data: empFiltered },
       { id: 'actividad', name: 'Actividad %', type: 'line' as const, data: actFiltered },
     ],
@@ -47,8 +55,12 @@ export function EmpleoPage() {
   )
 
   const tableRows = useMemo(() => {
-    const empMap = new Map(numericPoints(empleo.data?.points ?? []).map((p) => [p.date, p.value]))
-    const actMap = new Map(numericPoints(actividad.data?.points ?? []).map((p) => [p.date, p.value]))
+    const empMap = new Map(
+      numericPoints(empleo.data?.points ?? []).map((p) => [p.date, p.value]),
+    )
+    const actMap = new Map(
+      numericPoints(actividad.data?.points ?? []).map((p) => [p.date, p.value]),
+    )
     return [...numericPoints(desempleo.data?.points ?? [])].reverse().map((p) => ({
       fecha: p.date,
       desocupacion: p.value * 100,
@@ -124,12 +136,10 @@ export function EmpleoPage() {
           ? 'No se pudieron cargar las series de empleo'
           : null
       }
-      chartEmpty={
-        !desempleo.isLoading && !desempleo.isError && desFiltered.length === 0
-      }
+      chartEmpty={!desempleo.isLoading && !desempleo.isError && desFiltered.length === 0}
       chart={<TimeSeriesChart series={series} height={320} />}
-      table={
-        <DashboardTable
+      historial={
+        <HistorialTable
           data={tableRows}
           columns={columns}
           initialSorting={[{ id: 'fecha', desc: true }]}

@@ -8,6 +8,7 @@ import {
 } from '@/components/layout/DashboardGrid'
 import { LastUpdated } from '@/components/metadata/LastUpdated'
 import { ChangeCell, DashboardTable } from '@/components/tables/DashboardTable'
+import { HistorialTable } from '@/components/tables/HistorialTable'
 import { DetailPageShell } from '@/features/economia/components/DetailPageShell'
 import {
   DolarProveedoresHistoryPanel,
@@ -193,7 +194,11 @@ export function TipoDeCambioPage() {
           const q = row.original
           if (q.live && q.fechaActualizacion) {
             return (
-              <LastUpdated date={q.fechaActualizacion} label="act." pattern="dd/MM HH:mm" />
+              <LastUpdated
+                date={q.fechaActualizacion}
+                label="act."
+                pattern="dd/MM HH:mm"
+              />
             )
           }
           return formatDate(q.fecha)
@@ -215,8 +220,7 @@ export function TipoDeCambioPage() {
     [],
   )
 
-  const loading =
-    oficial.isLoading || blue.isLoading || mep.isLoading || ccl.isLoading
+  const loading = oficial.isLoading || blue.isLoading || mep.isLoading || ccl.isLoading
   const error = oficial.isError || blue.isError || mep.isError || ccl.isError
 
   const csvRows = historyRows.map((r) => ({
@@ -280,6 +284,14 @@ export function TipoDeCambioPage() {
           initialSorting={[{ id: 'casa', desc: false }]}
         />
       }
+      historialTitle={`Historial (${casaTab === 'all' ? 'oficial' : casaTab})`}
+      historial={
+        <HistorialTable
+          data={historyRows}
+          columns={historyColumns}
+          initialSorting={[{ id: 'fecha', desc: true }]}
+        />
+      }
       extra={
         <div className="space-y-3">
           <DashboardGrid>
@@ -299,19 +311,6 @@ export function TipoDeCambioPage() {
               </DashboardCell>
             </DashboardRow>
           </DashboardGrid>
-
-          <div className="bg-panel border-border rounded-sm border p-2">
-            <div className="text-muted-foreground mb-2 font-mono text-[10px] tracking-wider uppercase">
-              Historial ({casaTab === 'all' ? 'oficial' : casaTab})
-            </div>
-            <div className="max-h-[28rem] overflow-y-auto">
-              <DashboardTable
-                data={historyRows.slice(0, 500)}
-                columns={historyColumns}
-                initialSorting={[{ id: 'fecha', desc: true }]}
-              />
-            </div>
-          </div>
         </div>
       }
     />

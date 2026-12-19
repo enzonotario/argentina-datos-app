@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
-import { DashboardTable } from '@/components/tables/DashboardTable'
+import { HistorialTable } from '@/components/tables/HistorialTable'
 import { DetailPageShell } from '@/features/sociedad/components/DetailPageShell'
 import { filterByRange, type ChartRange } from '@/features/sociedad/lib/range'
 import { computeDetailStats, toDatedValues } from '@/features/sociedad/lib/stats'
@@ -41,7 +41,8 @@ export function PoblacionPage() {
       [...numericPoints(poblacion.data?.points ?? [])].reverse().map((p, i, arr) => {
         const prev = arr[i + 1]
         const delta = prev ? p.value - prev.value : null
-        const deltaPct = prev && prev.value !== 0 ? (p.value - prev.value) / prev.value : null
+        const deltaPct =
+          prev && prev.value !== 0 ? (p.value - prev.value) / prev.value : null
         return {
           fecha: p.date,
           valor: p.value,
@@ -70,7 +71,8 @@ export function PoblacionPage() {
         accessorKey: 'valor',
         header: 'Habitantes',
         meta: { align: 'right', numeric: true },
-        cell: ({ getValue }) => formatNumber(getValue<number>(), { maximumFractionDigits: 0 }),
+        cell: ({ getValue }) =>
+          formatNumber(getValue<number>(), { maximumFractionDigits: 0 }),
       },
       {
         accessorKey: 'delta',
@@ -153,8 +155,8 @@ export function PoblacionPage() {
           <TimeSeriesChart series={series} height={300} />
         </div>
       }
-      table={
-        <DashboardTable
+      historial={
+        <HistorialTable
           data={tableRows}
           columns={columns}
           initialSorting={[{ id: 'fecha', desc: true }]}

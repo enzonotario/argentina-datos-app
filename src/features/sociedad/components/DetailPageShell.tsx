@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { DashboardPanel } from '@/components/panels/DashboardPanel'
+import { HistorialDialog } from '@/components/panels/HistorialDialog'
 import { GlossaryText } from '@/components/dashboard/GlossaryText'
 import { SegmentedTabs } from '@/components/dashboard/SegmentedTabs'
 import { DownloadCsvButton } from '@/features/sociedad/components/DownloadCsvButton'
@@ -9,10 +10,7 @@ import {
   type SourceMeta,
 } from '@/features/sociedad/components/SourceMetaBlock'
 import { SociedadSubNav } from '@/features/sociedad/components/SociedadSubNav'
-import {
-  CHART_RANGES,
-  type ChartRange,
-} from '@/features/sociedad/lib/range'
+import { CHART_RANGES, type ChartRange } from '@/features/sociedad/lib/range'
 import type { DetailStats } from '@/features/sociedad/lib/stats'
 
 interface DetailPageShellProps {
@@ -30,8 +28,12 @@ interface DetailPageShellProps {
   chartLoading?: boolean
   chartError?: string | null
   chartEmpty?: boolean
-  table: ReactNode
+  /** Inline snapshot table. Not used for raw history. */
+  table?: ReactNode
   tableTitle?: string
+  /** Full raw history table, opened from the chart panel header. */
+  historial?: ReactNode
+  historialTitle?: string
   extra?: ReactNode
 }
 
@@ -51,7 +53,9 @@ export function DetailPageShell({
   chartError,
   chartEmpty,
   table,
-  tableTitle = 'Historial',
+  tableTitle,
+  historial,
+  historialTitle = 'Historial',
   extra,
 }: DetailPageShellProps) {
   return (
@@ -106,18 +110,34 @@ export function DetailPageShell({
         sourceUrl={meta.url}
         updatedAt={meta.lastDataDate ?? undefined}
         contentClassName="p-2"
+        actions={
+          historial ? (
+            <HistorialDialog
+              title={historialTitle}
+              csvFilename={csvFilename}
+              csvRows={csvRows}
+              sourceName={meta.agency}
+              sourceUrl={meta.url}
+              updatedAt={meta.lastDataDate ?? undefined}
+            >
+              {historial}
+            </HistorialDialog>
+          ) : undefined
+        }
       >
         {chart}
       </DashboardPanel>
 
-      <DashboardPanel
-        title={tableTitle}
-        sourceName={meta.agency}
-        sourceUrl={meta.url}
-        updatedAt={meta.lastDataDate ?? undefined}
-      >
-        {table}
-      </DashboardPanel>
+      {table ? (
+        <DashboardPanel
+          title={tableTitle ?? title}
+          sourceName={meta.agency}
+          sourceUrl={meta.url}
+          updatedAt={meta.lastDataDate ?? undefined}
+        >
+          {table}
+        </DashboardPanel>
+      ) : null}
 
       <SourceMetaBlock meta={meta} />
       {extra}

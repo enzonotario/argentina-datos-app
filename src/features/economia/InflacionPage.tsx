@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
-import { DashboardTable } from '@/components/tables/DashboardTable'
+import { HistorialTable } from '@/components/tables/HistorialTable'
 import { DetailPageShell } from '@/features/economia/components/DetailPageShell'
 import { InflacionAcumuladaPresidentesPanel } from '@/features/economia/components/InflacionAcumuladaPresidentesPanel'
 import { filterByRange } from '@/features/economia/lib/range'
@@ -93,8 +93,7 @@ export function InflacionPage() {
   }))
 
   const last = (mensual.data ?? [])[(mensual.data?.length ?? 0) - 1] as
-    | FechaValor
-    | undefined
+    FechaValor | undefined
 
   return (
     <DetailPageShell
@@ -112,9 +111,7 @@ export function InflacionPage() {
       csvFilename="inflacion.csv"
       csvRows={csvRows}
       chartLoading={mensual.isLoading || yoy.isLoading}
-      chartError={
-        mensual.isError || yoy.isError ? 'No se pudo cargar inflación' : null
-      }
+      chartError={mensual.isError || yoy.isError ? 'No se pudo cargar inflación' : null}
       chartEmpty={
         !mensual.isLoading &&
         !yoy.isLoading &&
@@ -124,8 +121,8 @@ export function InflacionPage() {
       }
       chart={<TimeSeriesChart series={series} height={320} presidentialBands />}
       afterChart={<InflacionAcumuladaPresidentesPanel />}
-      table={
-        <DashboardTable
+      historial={
+        <HistorialTable
           data={tableRows}
           columns={columns}
           initialSorting={[{ id: 'fecha', desc: true }]}
