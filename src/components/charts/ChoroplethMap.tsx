@@ -1,12 +1,5 @@
 import ReactEChartsCore from 'echarts-for-react/lib/core'
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import echarts, { type EChartsMapOption } from '@/lib/echarts-map'
 import { useChartThemeTokens } from '@/lib/chart-theme'
 import {
@@ -50,7 +43,8 @@ export interface ChoroplethMapProps {
   selectedId?: string | null
   onSelect?: (id: string) => void
   className?: string
-  height?: number
+  /** Pixel height, or `'fill'` to stretch with the parent (min 420px). */
+  height?: number | 'fill'
   /**
    * Named color ramp from low to high. Defaults to `blues`.
    * `greenToRed` (low = better) and `redToGreen` (high = better) share a
@@ -511,8 +505,14 @@ export function ChoroplethMap({
     )
   }
 
+  const fill = height === 'fill'
+
   return (
-    <div ref={wrapRef} className={cn('relative w-full', className)} style={{ height }}>
+    <div
+      ref={wrapRef}
+      className={cn('relative w-full', fill && 'h-full min-h-[420px]', className)}
+      style={fill ? undefined : { height }}
+    >
       {body}
       {selectedId ? (
         <span className="sr-only">Unidad seleccionada: {selectedId}</span>
