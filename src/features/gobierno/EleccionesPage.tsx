@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ExternalLink, Info } from 'lucide-react'
-import { HorizontalBarChart } from '@/components/charts/HorizontalBarChart'
 import { TimeSeriesChart, type TimeSeriesSeries } from '@/components/charts/TimeSeriesChart'
 import { SegmentedTabs } from '@/components/dashboard/SegmentedTabs'
 import {
@@ -12,6 +11,7 @@ import {
 } from '@/components/layout/DashboardGrid'
 import { MetricCard } from '@/components/metrics/MetricCard'
 import { DashboardPanel } from '@/components/panels/DashboardPanel'
+import { PersonAvatar } from '@/components/PersonAvatar'
 import { DashboardTable } from '@/components/tables/DashboardTable'
 import { filterByRange } from '@/features/economia/lib/range'
 import { GobiernoSubnav } from '@/features/gobierno/components/GobiernoSubnav'
@@ -22,6 +22,7 @@ import {
 } from '@/hooks/gobierno'
 import { useChartThemeTokens } from '@/lib/chart-theme'
 import { formatDate, formatNumber, formatProbability } from '@/lib/format'
+import { isPersonLabel } from '@/lib/personas'
 import {
   changePpOverDays,
   ELECTION_EVENT_SLUG,
@@ -138,11 +139,17 @@ export function EleccionesPage() {
         id: 'leader',
         accessorFn: (r) => r.leader?.label ?? '',
         header: 'Opción líder',
-        cell: ({ row }) => (
-          <span className="text-muted-foreground whitespace-nowrap">
-            {row.original.leader?.label ?? '—'}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const label = row.original.leader?.label
+          return (
+            <span className="text-muted-foreground inline-flex items-center gap-1.5 whitespace-nowrap">
+              {label && isPersonLabel(label) ? (
+                <PersonAvatar name={label} size="sm" />
+              ) : null}
+              {label ?? '—'}
+            </span>
+          )
+        },
       },
       {
         id: 'probability',
@@ -226,13 +233,7 @@ export function EleccionesPage() {
               updatedAt={updatedAt}
               updatedAtShowTime
             >
-              <HorizontalBarChart
-                items={barItems}
-                unit=""
-                valueFormatter={formatPct}
-                labelWidth={124}
-                height={Math.max(220, barItems.length * 28 + 48)}
-              />
+              <ProbabilityBarList items={barItems} />
             </DashboardPanel>
           </DashboardCell>
           <DashboardCell span={7}>
@@ -275,6 +276,9 @@ export function EleccionesPage() {
                         className="inline-block h-1.5 w-2.5 rounded-sm"
                         style={{ backgroundColor: s.color }}
                       />
+                      {isPersonLabel(s.name) ? (
+                        <PersonAvatar name={s.name} size="sm" />
+                      ) : null}
                       <span className="text-muted-foreground">{s.name}</span>
                     </li>
                   ))}
@@ -355,6 +359,11 @@ function CandidateCard({
   return (
     <MetricCard
       label={option ? `${rank}.º · ${option.label}` : `${rank}.º candidato`}
+      leading={
+        option && isPersonLabel(option.label) ? (
+          <PersonAvatar name={option.label} size="sm" />
+        ) : undefined
+      }
       panelKey={`elecciones-candidato-${rank}`}
       value={option ? roundTo1(option.probability * 100) : 0}
       unit="%"
@@ -364,5 +373,45 @@ function CandidateCard({
       footer={footer}
       sources={[ELECTION_SOURCE]}
     />
+  )
+}
+
+interface ProbabilityBarItem {
+  label: string
+  value: number
+  highlight?: boolean
+}
+
+/** HTML probability bars so portraits can sit next to candidate names. */
+function ProbabilityBarList({ items }: { items: ProbabilityBarItem[] }) {
+  const max = Math.max(...items.map((item) => item.value), 1)
+
+  return (
+    <ul className="flex flex-col gap-1.5 py-1">
+      {items.map((item) => (
+        <li key={item.label} className="flex min-w-0 items-center gap-2">
+          {isPersonLabel(item.label) ? (
+            <PersonAvatar name={item.label} size="sm" />
+          ) : (
+            <span className="size-5 shrink-0" aria-hidden />
+          )}
+          <span
+            className="text-foreground w-40 shrink-0 truncate font-mono text-[10px]"
+            title={item.label}
+          >
+            {item.label}
+          </span>
+          <div className="bg-muted h-2 min-w-0 flex-1 overflow-hidden rounded-sm">
+            <div
+              className={item.highlight ? 'bg-chart-2 h-full rounded-sm' : 'bg-chart-1 h-full rounded-sm'}
+              style={{ width: `${Math.max(0, (item.value / max) * 100)}%` }}
+            />
+          </div>
+          <span className="text-muted-foreground w-14 shrink-0 text-right font-mono text-[10px]">
+            {formatPct(item.value)}
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }

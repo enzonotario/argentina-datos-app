@@ -23,6 +23,8 @@ import { cn } from '@/lib/utils'
 
 interface MetricCardProps {
   label: string
+  /** Optional leading visual next to the label (e.g. a portrait). */
+  leading?: ReactNode
   value: number
   format?: MetricFormat
   currency?: string
@@ -58,6 +60,7 @@ interface MetricCardProps {
 
 export function MetricCard({
   label,
+  leading,
   value,
   format = 'number',
   currency,
@@ -130,8 +133,11 @@ export function MetricCard({
       )}
     >
       <div className="flex min-w-0 items-center justify-between gap-1">
-        <div className="text-muted-foreground truncate font-mono text-[10px] tracking-wider uppercase">
-          <GlossaryText text={label} />
+        <div className="flex min-w-0 items-center gap-1.5">
+          {leading}
+          <div className="text-muted-foreground truncate font-mono text-[10px] tracking-wider uppercase">
+            <GlossaryText text={label} />
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {stale ? (

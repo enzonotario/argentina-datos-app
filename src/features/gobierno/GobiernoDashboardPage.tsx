@@ -10,6 +10,7 @@ import {
 import { DashboardSection } from '@/components/layout/DashboardSection'
 import { MetricCard } from '@/components/metrics/MetricCard'
 import { DashboardPanel } from '@/components/panels/DashboardPanel'
+import { PersonAvatar } from '@/components/PersonAvatar'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
 import { FiscalFlowSummary } from '@/features/gobierno/components/FiscalFlowSummary'
 import { GobiernoSubnav } from '@/features/gobierno/components/GobiernoSubnav'
@@ -25,6 +26,7 @@ import {
   useUltimasVotaciones,
 } from '@/hooks/gobierno'
 import { formatCompact, formatDate } from '@/lib/format'
+import { isPersonLabel } from '@/lib/personas'
 import { GOBIERNO_SOURCES, joinBloqueNames, topBloques } from '@/services/gobierno'
 import {
   changePpOverDays,
@@ -334,15 +336,20 @@ function EleccionesCard({
       change={change == null ? undefined : Math.round(change * 10) / 10}
       changeAsPercent={false}
       changeSuffix="pp"
+      leading={
+        leader && isPersonLabel(leader.label) ? (
+          <PersonAvatar name={leader.label} size="sm" />
+        ) : undefined
+      }
       footer={
         error ? (
           'Error de fuente'
         ) : leader ? (
           <Link
             to="/gobierno/elecciones"
-            className="hover:text-foreground underline decoration-dotted underline-offset-2"
+            className="hover:text-foreground inline-flex max-w-full items-center gap-1 underline decoration-dotted underline-offset-2"
           >
-            Favorito: {leader.label} · ver más
+            <span className="truncate">Favorito: {leader.label} · ver más</span>
           </Link>
         ) : loading ? (
           'Cargando…'
