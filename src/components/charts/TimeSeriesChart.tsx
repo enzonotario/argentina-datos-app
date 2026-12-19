@@ -1,4 +1,5 @@
 import ReactEChartsCore from 'echarts-for-react/lib/core'
+import type { EChartsType } from 'echarts/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import echarts, { type EChartsOption } from '@/lib/echarts'
 import { useChartThemeTokens, resolveCssColor } from '@/lib/chart-theme'
@@ -69,6 +70,18 @@ const END_VALUE_LABEL_FONT = `700 ${END_VALUE_LABEL_FONT_SIZE}px "IBM Plex Mono"
 const END_VALUE_LABEL_GAP = 4
 const END_VALUE_LABEL_EDGE_PAD = 4
 
+/** Matches the TimeSeriesChart legend option + ECharts plain-legend defaults. */
+const LEGEND_ITEM_WIDTH = 10
+const LEGEND_ITEM_HEIGHT = 6
+const LEGEND_FONT_SIZE = 10
+const LEGEND_FONT = `${LEGEND_FONT_SIZE}px "IBM Plex Mono", ui-monospace, monospace`
+const LEGEND_PADDING = 5
+const LEGEND_ITEM_GAP = 8
+const LEGEND_ICON_TEXT_GAP = 5
+const LEGEND_SINGLE_ROW_GRID_TOP = 28
+/** Clear the y-axis top label, which sits centered on the plot edge. */
+const LEGEND_TO_PLOT_GAP = 6
+
 function lastNumericIndex(values: Array<number | null>): number {
   for (let i = values.length - 1; i >= 0; i--) {
     const value = values[i]
@@ -122,6 +135,90 @@ function measureLabelWidth(text: string): number {
   return Math.ceil(ctx.measureText(text).width)
 }
 
+function legendCanvasContext(): CanvasRenderingContext2D | null {
+  if (typeof document === 'undefined') return null
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.font = LEGEND_FONT
+  return ctx
+}
+
+function measureLegendItem(name: string): { width: number; height: number } {
+  const fallbackWidth = Math.ceil(name.length * LEGEND_FONT_SIZE * 0.62)
+  const ctx = legendCanvasContext()
+  const textWidth = ctx ? Math.ceil(ctx.measureText(name).width) : fallbackWidth
+  const metrics = ctx?.measureText(name)
+  const textHeight = metrics
+    ? Math.ceil(metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent)
+    : LEGEND_FONT_SIZE
+  return {
+    width: LEGEND_ITEM_WIDTH + LEGEND_ICON_TEXT_GAP + textWidth,
+    height: Math.max(LEGEND_ITEM_HEIGHT, textHeight, LEGEND_FONT_SIZE),
+  }
+}
+
+/** Simulate ECharts horizontal `box` layout so wrapping matches the rendered legend. */
+function estimateLegendHeight(names: string[], chartWidth: number): number {
+  if (names.length === 0) return LEGEND_PADDING * 2
+  const maxWidth = Math.max(1, chartWidth - LEGEND_PADDING * 2)
+  let x = 0
+  let y = 0
+  let lineMax = 0
+  for (let i = 0; i < names.length; i++) {
+    const item = measureLegendItem(names[i]!)
+    let nextX = x + item.width
+    if (x > 0 && nextX > maxWidth) {
+      nextX = item.width
+      y += lineMax + LEGEND_ITEM_GAP
+      lineMax = item.height
+    } else {
+      lineMax = Math.max(lineMax, item.height)
+    }
+    x = nextX + LEGEND_ITEM_GAP
+  }
+  return y + lineMax + LEGEND_PADDING * 2
+}
+
+function gridTopForLegendHeight(legendHeight: number): number {
+  return Math.max(
+    LEGEND_SINGLE_ROW_GRID_TOP,
+    Math.ceil(legendHeight + LEGEND_TO_PLOT_GAP),
+  )
+}
+
+type ZrLegendDisplayable = {
+  style?: { text?: unknown }
+  getBoundingRect: () => {
+    clone: () => {
+      applyTransform: (m: number[]) => void
+      y: number
+      height: number
+    }
+  }
+  getComputedTransform: () => number[] | null | undefined
+}
+
+function measureRenderedLegendBottom(
+  chart: EChartsType,
+  seriesNames: ReadonlySet<string>,
+): number | null {
+  const list = chart.getZr().storage.getDisplayList(true) as ZrLegendDisplayable[]
+  let textBottom = Number.NEGATIVE_INFINITY
+  let found = false
+  for (const el of list) {
+    const text = el.style?.text
+    if (typeof text !== 'string' || !seriesNames.has(text)) continue
+    const rect = el.getBoundingRect().clone()
+    const transform = el.getComputedTransform()
+    if (transform) rect.applyTransform(transform)
+    textBottom = Math.max(textBottom, rect.y + rect.height)
+    found = true
+  }
+  if (!found) return null
+  return textBottom + LEGEND_PADDING
+}
+
 function useChartContainerWidth() {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -162,7 +259,13 @@ export function TimeSeriesChart({
 }: TimeSeriesChartProps) {
   const tokens = useChartThemeTokens()
   const [containerRef, containerWidth] = useChartContainerWidth()
+  const echartsRef = useRef<ReactEChartsCore>(null)
+  const [measuredLegendGridTop, setMeasuredLegendGridTop] = useState(
+    LEGEND_SINGLE_ROW_GRID_TOP,
+  )
   const [photoSymbols, setPhotoSymbols] = useState<Record<string, string>>({})
+  const seriesNames = useMemo(() => series.map((s) => s.name), [series])
+  const seriesNameSet = useMemo(() => new Set(seriesNames), [seriesNames])
   const endImageEntries = useMemo(
     () => Object.entries(seriesEndImages ?? {}).filter(([, url]) => Boolean(url)),
     [seriesEndImages],
@@ -171,6 +274,14 @@ export function TimeSeriesChart({
   const wantsEndValueLabels = hasEndImages && (seriesEndValueLabels ?? true)
   const showEndValueLabels =
     wantsEndValueLabels && containerWidth >= END_VALUE_LABEL_MIN_CHART_WIDTH
+  const estimatedLegendGridTop = useMemo(() => {
+    if (!showLegend) return hasEndImages ? 16 : 12
+    if (containerWidth <= 0) return LEGEND_SINGLE_ROW_GRID_TOP
+    return gridTopForLegendHeight(estimateLegendHeight(seriesNames, containerWidth))
+  }, [showLegend, hasEndImages, seriesNames, containerWidth])
+  const gridTop = showLegend
+    ? Math.max(estimatedLegendGridTop, measuredLegendGridTop)
+    : estimatedLegendGridTop
 
   const palette = useMemo(
     () => [tokens.chart1, tokens.chart2, tokens.chart3, tokens.chart4, tokens.chart5],
@@ -254,7 +365,6 @@ export function TimeSeriesChart({
       ? allDates()
       : (series[0]?.data.map((p) => p.date) ?? allDates())
 
-    const gridTop = showLegend ? 28 : hasEndImages ? 16 : 12
     const gridBottom = hasEndImages ? 44 : 28
     const plotHeight = Math.max(40, height - gridTop - gridBottom)
 
@@ -477,11 +587,35 @@ export function TimeSeriesChart({
     palette,
     endSymbols,
     showEndValueLabels,
+    gridTop,
   ])
+
+  useEffect(() => {
+    const sync = () => {
+      const chart = echartsRef.current?.getEchartsInstance()
+      if (!chart || chart.isDisposed?.() || !showLegend) return
+      const legendBottom = measureRenderedLegendBottom(chart, seriesNameSet)
+      if (legendBottom == null) return
+      const next = gridTopForLegendHeight(legendBottom)
+      setMeasuredLegendGridTop((prev) => (prev === next ? prev : next))
+    }
+    const raf = window.requestAnimationFrame(sync)
+    let cancelled = false
+    if (typeof document !== 'undefined' && document.fonts) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) sync()
+      })
+    }
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(raf)
+    }
+  }, [option, containerWidth, height, showLegend, seriesNameSet])
 
   return (
     <div ref={containerRef} className={cn('w-full', className)} style={{ height }}>
       <ReactEChartsCore
+        ref={echartsRef}
         echarts={echarts}
         option={option}
         style={{ height: '100%', width: '100%' }}
@@ -490,6 +624,11 @@ export function TimeSeriesChart({
         onChartReady={(chart) => {
           // Allow native contextmenu to bubble (panel share menu).
           chart.getZr().off('contextmenu')
+          if (!showLegend) return
+          const legendBottom = measureRenderedLegendBottom(chart, seriesNameSet)
+          if (legendBottom == null) return
+          const next = gridTopForLegendHeight(legendBottom)
+          setMeasuredLegendGridTop((prev) => (prev === next ? prev : next))
         }}
       />
     </div>
