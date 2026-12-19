@@ -87,6 +87,10 @@ import {
 } from '@/services/sociedad'
 import { buildRanking, fetchProvinciasConPoblacion } from '@/services/territorio'
 import {
+  fetchDelitosDepartamentosAnio,
+  fetchDelitosDepartamentosIndex,
+} from '@/services/seguridad'
+import {
   changePpOverDays,
   fetchArgentinaEvents,
   fetchPriceHistory,
@@ -960,6 +964,25 @@ async function resolveProvincias(kind: 'kpi' | 'bars'): Promise<OgTile | null> {
   }
 }
 
+async function resolveDelitosTotal(): Promise<OgTile | null> {
+  const index = await memoFetch('delitos-index', () =>
+    fetchDelitosDepartamentosIndex(),
+  )
+  if (!index) return null
+  const year = await memoFetch(`delitos-deptos-${index.ultimoAnio}`, () =>
+    fetchDelitosDepartamentosAnio(index.ultimoAnio),
+  )
+  if (!year?.totales) return null
+  return {
+    kind: 'kpi',
+    label: `Hechos ${year.anio}`,
+    valueText: formatCompact(year.totales.hechos),
+    unit: 'hechos',
+    caption: 'Total país · todos los delitos',
+    source: 'ArgentinaDatos',
+  }
+}
+
 async function resolveDatasetsCount(kind: 'kpi' | 'bars'): Promise<OgTile | null> {
   const datasets = listDatasets()
   const counts = new Map<string, number>()
@@ -1146,6 +1169,8 @@ async function resolveMetric(
         )
       case 'provincias-top':
         return resolveProvincias(kind === 'bars' ? 'bars' : 'kpi')
+      case 'delitos-total':
+        return resolveDelitosTotal()
       case 'datasets-count':
         return resolveDatasetsCount(kind === 'bars' ? 'bars' : 'kpi')
       case 'elecciones-ganador':

@@ -18,5 +18,13 @@ export function createTerritorioRoutes(parent: AnyRoute) {
       'ProvinciasPage',
     ),
   })
-  return [index, provincias]
+  const delitos = createRoute({
+    getParentRoute: () => parent,
+    path: '/territorio/delitos',
+    component: lazyRouteComponent(
+      () => import('@/features/territorio/DelitosPage'),
+      'DelitosPage',
+    ),
+  })
+  return [index, provincias, delitos]
 }

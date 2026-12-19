@@ -89,6 +89,7 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
   '/sociedad/poblacion': ['habitantes'],
   '/sociedad/feriados': ['calendario', 'feriado', 'bancario'],
   '/territorio/provincias': ['mapa', 'poblacion'],
+  '/territorio/delitos': ['mapa', 'delito', 'snic', 'seguridad', 'crimen'],
 }
 
 const MONETARIO_CARD_KEYS = [
@@ -623,6 +624,32 @@ function registerBlocks(): SearchEntry[] {
     'Ranking poblacional',
   ])
   add('panel', '/territorio/provincias', 'Provincias', ['Provincias', 'Detalle'])
+  add('card', '/territorio/delitos', 'Delitos', [
+    { title: 'Total país', panelKey: 'total-pais-delitos', keywords: ['hechos'] },
+    { title: 'Mayor valor', panelKey: 'mayor-valor-delitos' },
+    {
+      title: 'Sin ubicación',
+      panelKey: 'residual-delitos',
+      keywords: ['residual', 'sin ubicacion'],
+    },
+  ])
+  add('panel', '/territorio/delitos', 'Delitos', [
+    {
+      title: 'Mapa de delitos',
+      panelKey: 'mapa-delitos',
+      keywords: ['coropleta', 'mapa'],
+    },
+    {
+      title: 'Ranking de delitos',
+      panelKey: 'ranking-delitos',
+      keywords: ['ranking'],
+    },
+    {
+      title: 'Serie de la unidad',
+      panelKey: 'serie-delitos',
+      keywords: ['serie', 'historial'],
+    },
+  ])
 
   add('panel', '/datos', 'Datos', ['Catálogo'])
 

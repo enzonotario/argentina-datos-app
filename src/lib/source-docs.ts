@@ -78,6 +78,16 @@ const ARGENTINA_DATOS_ROUTES: Array<{ match: RegExp; operationId: string }> = [
   { match: /^\/v1\/finanzas\/mcp\/?$/, operationId: 'get-finanzas-mcp' },
   { match: /^\/v1\/politica\/indices\/confianza-gobierno\/ultimo\/?$/, operationId: 'get-politica-indices-confianza-gobierno-ultimo' },
   { match: /^\/v1\/politica\/indices\/confianza-gobierno\/?$/, operationId: 'get-politica-indices-confianza-gobierno' },
+  { match: /^\/v1\/geo\/provincias\/?$/, operationId: 'get-geo-provincias' },
+  { match: /^\/v1\/geo\/departamentos\/indice\/?$/, operationId: 'get-geo-departamentos-indice' },
+  { match: /^\/v1\/geo\/departamentos\/?$/, operationId: 'get-geo-departamentos' },
+  { match: /^\/v1\/geo\/poblacion\/departamentos\/\d{4}\/?$/, operationId: 'get-geo-poblacion-departamentos-anio' },
+  { match: /^\/v1\/geo\/poblacion\/departamentos\/?$/, operationId: 'get-geo-poblacion-departamentos' },
+  { match: /^\/v1\/seguridad\/delitos\/tipos\/?$/, operationId: 'get-seguridad-delitos-tipos' },
+  { match: /^\/v1\/seguridad\/delitos\/departamentos\/\d{4}\/?$/, operationId: 'get-seguridad-delitos-departamentos-anio' },
+  { match: /^\/v1\/seguridad\/delitos\/departamentos\/?$/, operationId: 'get-seguridad-delitos-departamentos' },
+  { match: /^\/v1\/seguridad\/delitos\/provincias\/\d{4}\/?$/, operationId: 'get-seguridad-delitos-provincias-anio' },
+  { match: /^\/v1\/seguridad\/delitos\/provincias\/?$/, operationId: 'get-seguridad-delitos-provincias' },
 ]
 
 function argentinaDatosDocsUrl(pathname: string): string {

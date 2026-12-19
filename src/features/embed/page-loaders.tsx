@@ -245,6 +245,13 @@ const PAGE_DEFS: PageDef[] = [
       })),
   },
   {
+    path: '/territorio/delitos',
+    load: () =>
+      import('@/features/territorio/DelitosPage').then((m) => ({
+        default: m.DelitosPage,
+      })),
+  },
+  {
     path: '/datos',
     load: () =>
       import('@/features/datasets/DatasetsPage').then((m) => ({

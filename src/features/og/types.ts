@@ -106,6 +106,7 @@ export type OgMetricId =
   | 'pobreza'
   | 'poblacion'
   | 'provincias-top'
+  | 'delitos-total'
   | 'datasets-count'
   | 'elecciones-ganador'
   | 'elecciones-candidato-1'
