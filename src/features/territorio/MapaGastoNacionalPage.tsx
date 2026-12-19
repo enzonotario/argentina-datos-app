@@ -19,10 +19,12 @@ import {
   convertGastoValue,
   corteNote,
   findProvincia,
+  formatPresupuestoMillones,
   formatPresupuestoValue,
   isPercentMedida,
   latestClosedYearFromList,
   medidaLabel,
+  PRESUPUESTO_MILLONES_NOTE,
   provinceShortName,
   unidadLabel,
   valuesByProvinceId,
@@ -35,7 +37,7 @@ import {
   usePresupuestoProvinciasIndex,
   usePresupuestoProvinciasYears,
 } from '@/hooks/territorio'
-import { formatDate, formatMillionScale } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { PRESUPUESTO_SOURCES } from '@/services/presupuesto'
 import type {
   MedidaGastoNacional,
@@ -46,6 +48,14 @@ import type {
 
 const SOURCE_BADGES = [
   { name: 'ArgentinaDatos', url: PRESUPUESTO_SOURCES.provincias.url },
+]
+
+const OTROS_ORDER = [
+  'Interprovincial',
+  'Nacional',
+  'No clasificado',
+  'Binacional',
+  'Exterior',
 ]
 
 const MEDIDA_OPTIONS: { id: MedidaGastoNacional; label: string }[] = [
@@ -147,19 +157,19 @@ export function MapaGastoNacionalPage() {
         accessorKey: 'devengado',
         header: 'Devengado',
         meta: { align: 'right', numeric: true },
-        cell: ({ getValue }) => formatMillionScale(getValue<number>()),
+        cell: ({ getValue }) => formatPresupuestoMillones(getValue<number>()),
       },
       {
         accessorKey: 'vigente',
         header: 'Vigente',
         meta: { align: 'right', numeric: true },
-        cell: ({ getValue }) => formatMillionScale(getValue<number>()),
+        cell: ({ getValue }) => formatPresupuestoMillones(getValue<number>()),
       },
       {
         accessorKey: 'presupuestado',
         header: 'Presupuestado',
         meta: { align: 'right', numeric: true },
-        cell: ({ getValue }) => formatMillionScale(getValue<number>()),
+        cell: ({ getValue }) => formatPresupuestoMillones(getValue<number>()),
       },
     ],
     [],
@@ -170,12 +180,16 @@ export function MapaGastoNacionalPage() {
   const formatRank = (value: number | null) =>
     formatPresupuestoValue(value, medida, effectiveUnidad)
 
-  const featuredOtros = (year?.otros ?? []).filter((row) =>
-    ['Nacional', 'No clasificado', 'Interprovincial'].includes(row.nombre),
-  )
-  const otherOtros = (year?.otros ?? []).filter(
-    (row) => !['Nacional', 'No clasificado', 'Interprovincial'].includes(row.nombre),
-  )
+  const featuredOtros = [...(year?.otros ?? [])]
+    .filter((row) => {
+      if (row.nombre === 'Exterior') return row.devengado !== 0 || row.vigente !== 0
+      return true
+    })
+    .sort((a, b) => {
+      const ai = OTROS_ORDER.indexOf(a.nombre)
+      const bi = OTROS_ORDER.indexOf(b.nombre)
+      return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi)
+    })
 
   function otroValue(row: PresupuestoOtroYearRow): string {
     const value = convertGastoValue(
@@ -353,7 +367,7 @@ export function MapaGastoNacionalPage() {
       aside={
         <div className="flex flex-col gap-3">
           <DashboardPanel
-            className="h-auto"
+            className="h-auto shrink-0 overflow-visible"
             title="Ranking provincial"
             description={`${anio ?? '—'} · ${medidaLabel(medida)}`}
             panelKey="ranking-gasto-nacional"
@@ -376,7 +390,8 @@ export function MapaGastoNacionalPage() {
           </DashboardPanel>
 
           <DashboardPanel
-            className="h-auto"
+            className="h-auto shrink-0 overflow-visible"
+            contentClassName="overflow-visible"
             title="Fuera del mapa"
             description="Clasificaciones que no corresponden a una provincia"
             panelKey="gasto-nacional-fuera-mapa"
@@ -390,23 +405,16 @@ export function MapaGastoNacionalPage() {
               {featuredOtros.map((row) => (
                 <li
                   key={row.id}
-                  className="flex items-baseline justify-between gap-2 font-mono text-[11px]"
+                  className={`flex items-baseline justify-between gap-2 font-mono text-[11px] ${
+                    ['Binacional', 'Exterior'].includes(row.nombre)
+                      ? 'text-muted-foreground'
+                      : ''
+                  }`}
                 >
                   <span>{row.nombre}</span>
                   <span className="tabular-nums">{otroValue(row)}</span>
                 </li>
               ))}
-              {otherOtros
-                .filter((row) => row.devengado !== 0 || row.vigente !== 0)
-                .map((row) => (
-                  <li
-                    key={row.id}
-                    className="text-muted-foreground flex items-baseline justify-between gap-2 font-mono text-[11px]"
-                  >
-                    <span>{row.nombre}</span>
-                    <span className="tabular-nums">{otroValue(row)}</span>
-                  </li>
-                ))}
             </ul>
             <p className="text-muted-foreground mt-3 font-mono text-[10px]">
               {indexQuery.data?.nota ??
@@ -420,6 +428,9 @@ export function MapaGastoNacionalPage() {
         <MapLegendNote>
           Fuente: ArgentinaDatos · Ministerio de Economía – Presupuesto Abierto (DGSIAF) ·
           INDEC – Población · BCRA – CER.
+          {!percentMeasure && effectiveUnidad !== 'perCapita'
+            ? ` ${PRESUPUESTO_MILLONES_NOTE}`
+            : ''}
           {indexQuery.data?.actualizado
             ? ` Actualizado: ${formatDate(indexQuery.data.actualizado)}.`
             : ''}

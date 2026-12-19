@@ -61,6 +61,29 @@ function shareOfTotal(part, total) {
   return (part / total) * 100
 }
 
+function formatNumber(value, options = {}) {
+  if (!Number.isFinite(value)) return '—'
+  return new Intl.NumberFormat('es-AR', {
+    maximumFractionDigits: 2,
+    ...options,
+  }).format(value)
+}
+
+function formatPresupuestoMillones(valueInMillions) {
+  if (!Number.isFinite(valueInMillions)) return '—'
+  const abs = Math.abs(valueInMillions)
+  const sign = valueInMillions < 0 ? '-' : ''
+  if (abs >= 1_000_000) {
+    return `${sign}${formatNumber(abs / 1_000_000, { maximumFractionDigits: 1 })} B`
+  }
+  return `${sign}${formatNumber(abs, { maximumFractionDigits: 0 })} M`
+}
+
+function stackedPercentAxisMax(maxValue) {
+  if (!Number.isFinite(maxValue) || maxValue <= 0) return 10
+  return Math.max(10, Math.ceil(maxValue / 5) * 5)
+}
+
 const constant = toConstantPesos(90197486.8201, 389.1458, 596.9479)
 assert(constant != null, 'constant conversion exists')
 assert(
@@ -89,6 +112,18 @@ assert(
   almostEqual(perCapita, (30783054.4467 * 1_000_000) / 17443372, 1e-6),
   `BA 2025 per capita got ${perCapita}`,
 )
+
+assert(formatPresupuestoMillones(123533955.0137) === '123,5 B', 'billones abbreviation')
+assert(formatPresupuestoMillones(1_000_000) === '1 B', '1.000.000 M is 1 B')
+assert(formatPresupuestoMillones(391410.9713) === '391.411 M', 'millones stay in M')
+assert(
+  !formatPresupuestoMillones(391410.9713).includes('mil M'),
+  'never mil M',
+)
+assert(formatPresupuestoMillones(64275.3489) === '64.275 M', 'pre-2020 millones')
+assert(formatPresupuestoMillones(-1500000) === '-1,5 B', 'negative billones keep sign')
+assert(stackedPercentAxisMax(25.9) === 30, 'PIB axis max rounds up to 30')
+assert(stackedPercentAxisMax(100) === 100, 'share axis max stays 100')
 
 const sampleShares = [25, 75].map((part) => shareOfTotal(part, 100))
 assert(

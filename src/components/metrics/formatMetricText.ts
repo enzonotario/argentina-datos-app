@@ -4,6 +4,7 @@ import {
   formatMillionScale,
   formatNumber,
   formatPercent,
+  formatPresupuestoMillones,
 } from '@/lib/format'
 import type { MetricFormat } from '@/components/metrics/MetricValue'
 
@@ -31,6 +32,9 @@ export function formatMetricText(
       break
     case 'millionScale':
       text = formatMillionScale(value)
+      break
+    case 'presupuestoMillones':
+      text = formatPresupuestoMillones(value)
       break
     case 'percent':
       text = formatPercent(value, asRatio)

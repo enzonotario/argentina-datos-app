@@ -1,4 +1,9 @@
-import { formatDate, formatMillionScale, formatNumber } from '@/lib/format'
+import {
+  formatDate,
+  formatNumber,
+  formatPresupuestoMillones,
+  PRESUPUESTO_MILLONES_NOTE,
+} from '@/lib/format'
 import type {
   MedidaGastoNacional,
   PresupuestoEjecucion,
@@ -297,6 +302,8 @@ export function serieMeasurePoints(
   return points
 }
 
+export { formatPresupuestoMillones, PRESUPUESTO_MILLONES_NOTE }
+
 export function formatPresupuestoValue(
   value: number | null | undefined,
   medida: MedidaGastoNacional,
@@ -309,7 +316,13 @@ export function formatPresupuestoValue(
   if (unidad === 'perCapita') {
     return `${formatNumber(value, { maximumFractionDigits: 0 })} $`
   }
-  return formatMillionScale(value)
+  return formatPresupuestoMillones(value)
+}
+
+/** Nice Y-axis ceiling for stacked "% del PIB" (data max is ~26 %). */
+export function stackedPercentAxisMax(maxValue: number): number {
+  if (!Number.isFinite(maxValue) || maxValue <= 0) return 10
+  return Math.max(10, Math.ceil(maxValue / 5) * 5)
 }
 
 export function formatShare(value: number | null | undefined): string {

@@ -4,10 +4,17 @@ import {
   formatMillionScale,
   formatNumber,
   formatPercent,
+  formatPresupuestoMillones,
 } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-export type MetricFormat = 'number' | 'compact' | 'percent' | 'currency' | 'millionScale'
+export type MetricFormat =
+  | 'number'
+  | 'compact'
+  | 'percent'
+  | 'currency'
+  | 'millionScale'
+  | 'presupuestoMillones'
 
 interface MetricValueProps {
   value: number
@@ -33,6 +40,9 @@ export function MetricValue({
       break
     case 'millionScale':
       text = formatMillionScale(value)
+      break
+    case 'presupuestoMillones':
+      text = formatPresupuestoMillones(value)
       break
     case 'percent':
       text = formatPercent(value, asRatio)

@@ -10,6 +10,7 @@ import {
   corteNote,
   ejecucionPct,
   formatPresupuestoValue,
+  PRESUPUESTO_MILLONES_NOTE,
   serieMeasurePoints,
 } from '@/features/gobierno/lib/presupuesto'
 import type {
@@ -127,6 +128,9 @@ export function GastoNacionalDetalleSheet({
           {anio ?? '—'}
           {partial ? ` · ${partial}` : ''} · ArgentinaDatos
           {unitId ? ` · ID ${unitId}` : ''}
+          {medida !== 'ejecucionPct' && unidad !== 'perCapita'
+            ? ` · ${PRESUPUESTO_MILLONES_NOTE}`
+            : ''}
         </>
       }
     >

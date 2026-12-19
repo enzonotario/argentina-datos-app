@@ -16,22 +16,26 @@ import { DetailPageShell } from '@/features/gobierno/components/DetailPageShell'
 import {
   cerByYearFromEjecucion,
   corteNote,
+  ejecucionPct,
   finalidadChartValue,
   finalidadTotal,
   finalidadUnidadLabel,
   finalidadYear,
+  formatPresupuestoMillones,
   formatShare,
   latestClosedEjecucion,
   partialEjecucion,
   pibByYear,
+  PRESUPUESTO_MILLONES_NOTE,
   previousClosedEjecucion,
   realChangeRatio,
   socialShares,
+  stackedPercentAxisMax,
   toConstantPesos,
   yearDate,
 } from '@/features/gobierno/lib/presupuesto'
 import { usePresupuestoEjecucion, usePresupuestoFinalidad } from '@/hooks/gobierno'
-import { formatDate, formatMillionScale } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { PRESUPUESTO_SOURCES } from '@/services/presupuesto'
 import type {
   PresupuestoEjecucionPunto,
@@ -47,10 +51,25 @@ const UNIDAD_TABS: { id: UnidadFinalidad; label: string }[] = [
   { id: 'pib', label: '% del PIB' },
 ]
 
+type CreditUnidad = 'constante' | 'nominal'
+type CreditVista = 'montos' | 'ejecucion'
+
+const CREDIT_UNIDAD_TABS: { id: CreditUnidad; label: string }[] = [
+  { id: 'constante', label: 'Pesos constantes' },
+  { id: 'nominal', label: 'Nominal' },
+]
+
+const CREDIT_VISTA_TABS: { id: CreditVista; label: string }[] = [
+  { id: 'montos', label: 'Montos' },
+  { id: 'ejecucion', label: '% de ejecución' },
+]
+
 export function PresupuestoNacionalPage() {
   const ejecucion = usePresupuestoEjecucion()
   const finalidad = usePresupuestoFinalidad()
   const [unidad, setUnidad] = useState<UnidadFinalidad>('share')
+  const [creditUnidad, setCreditUnidad] = useState<CreditUnidad>('constante')
+  const [creditVista, setCreditVista] = useState<CreditVista>('montos')
   const [selectedFinalidadId, setSelectedFinalidadId] = useState<number>(3)
   const [selectedYearOverride, setSelectedYearOverride] = useState<number | null>(null)
 
@@ -109,38 +128,53 @@ export function PresupuestoNacionalPage() {
       .filter((point): point is { date: string; value: number } => point != null),
   }))
 
-  const creditSeries = useMemo(() => {
-    const rows = ejecucion.data?.serie ?? []
-    return [
-      {
-        id: 'presupuestado',
-        name: 'Presupuestado',
-        type: 'line' as const,
-        data: rows.map((row) => ({
-          date: yearDate(row.anio),
-          value: row.creditoPresupuestado,
-        })),
-      },
-      {
-        id: 'vigente',
-        name: 'Vigente',
-        type: 'line' as const,
-        data: rows.map((row) => ({
-          date: yearDate(row.anio),
-          value: row.creditoVigente,
-        })),
-      },
-      {
-        id: 'devengado',
-        name: 'Devengado',
-        type: 'bar' as const,
-        data: rows.map((row) => ({
-          date: yearDate(row.anio),
-          value: row.creditoDevengado,
-        })),
-      },
-    ]
-  }, [ejecucion.data])
+  const creditRows = ejecucion.data?.serie ?? []
+  const scaleCredit = (row: PresupuestoEjecucionPunto, value: number) => {
+    if (creditUnidad === 'nominal') return value
+    return toConstantPesos(value, row.cerPromedioAnio, cerRef)
+  }
+  const creditPoints = (pick: (row: PresupuestoEjecucionPunto) => number) =>
+    creditRows
+      .map((row) => {
+        const value = scaleCredit(row, pick(row))
+        return value == null ? null : { date: yearDate(row.anio), value }
+      })
+      .filter((point): point is { date: string; value: number } => point != null)
+  const creditSeries =
+    creditVista === 'ejecucion'
+      ? [
+          {
+            id: 'ejecucionPct',
+            name: '% de ejecución',
+            type: 'line' as const,
+            data: creditRows
+              .map((row) => {
+                const value = ejecucionPct(row.creditoDevengado, row.creditoVigente)
+                return value == null ? null : { date: yearDate(row.anio), value }
+              })
+              .filter((point): point is { date: string; value: number } => point != null),
+          },
+        ]
+      : [
+          {
+            id: 'presupuestado',
+            name: 'Presupuestado',
+            type: 'line' as const,
+            data: creditPoints((row) => row.creditoPresupuestado),
+          },
+          {
+            id: 'vigente',
+            name: 'Vigente',
+            type: 'line' as const,
+            data: creditPoints((row) => row.creditoVigente),
+          },
+          {
+            id: 'devengado',
+            name: 'Devengado',
+            type: 'bar' as const,
+            data: creditPoints((row) => row.creditoDevengado),
+          },
+        ]
 
   const resultadoRows = (ejecucion.data?.serie ?? []).filter((row) => !row.parcial)
   const toReal = (row: PresupuestoEjecucionPunto, value: number) =>
@@ -203,25 +237,25 @@ export function PresupuestoNacionalPage() {
         accessorKey: 'creditoPresupuestado',
         header: 'Presupuestado',
         meta: { align: 'right', numeric: true },
-        cell: ({ getValue }) => formatMillionScale(getValue<number>()),
+        cell: ({ getValue }) => formatPresupuestoMillones(getValue<number>()),
       },
       {
         accessorKey: 'creditoVigente',
         header: 'Vigente',
         meta: { align: 'right', numeric: true },
-        cell: ({ getValue }) => formatMillionScale(getValue<number>()),
+        cell: ({ getValue }) => formatPresupuestoMillones(getValue<number>()),
       },
       {
         accessorKey: 'creditoDevengado',
         header: 'Devengado',
         meta: { align: 'right', numeric: true },
-        cell: ({ getValue }) => formatMillionScale(getValue<number>()),
+        cell: ({ getValue }) => formatPresupuestoMillones(getValue<number>()),
       },
       {
         accessorKey: 'recursosPercibidos',
         header: 'Recursos',
         meta: { align: 'right', numeric: true },
-        cell: ({ getValue }) => formatMillionScale(getValue<number>()),
+        cell: ({ getValue }) => formatPresupuestoMillones(getValue<number>()),
       },
       {
         accessorKey: 'devengadoPctPib',
@@ -269,7 +303,7 @@ export function PresupuestoNacionalPage() {
         accessorKey: 'devengado',
         header: 'Devengado',
         meta: { align: 'right', numeric: true },
-        cell: ({ getValue }) => formatMillionScale(getValue<number>()),
+        cell: ({ getValue }) => formatPresupuestoMillones(getValue<number>()),
       },
     ],
     [],
@@ -305,9 +339,50 @@ export function PresupuestoNacionalPage() {
   )
 
   const formatStacked = (value: number) => {
-    if (unidad === 'constante') return formatMillionScale(value)
+    if (unidad === 'constante') return formatPresupuestoMillones(value)
     return formatShare(value)
   }
+
+  const stackedPibMax = useMemo(() => {
+    if (unidad !== 'pib') return 0
+    let max = 0
+    for (const year of finalidad.data?.serie ?? []) {
+      const total = finalidadTotal(year)
+      const pib = pibMap.get(year.anio)
+      if (total == null || pib == null || pib === 0) continue
+      max = Math.max(max, (total / pib) * 100)
+    }
+    return max
+  }, [unidad, finalidad.data, pibMap])
+
+  const stackedYMax =
+    unidad === 'share'
+      ? 100
+      : unidad === 'pib'
+        ? stackedPercentAxisMax(stackedPibMax)
+        : undefined
+  const stackedYMin = unidad === 'share' || unidad === 'pib' ? 0 : undefined
+
+  const creditTabs = CREDIT_UNIDAD_TABS.map((tab) =>
+    tab.id === 'constante'
+      ? {
+          ...tab,
+          label: closedYear != null ? `Pesos constantes de ${closedYear}` : tab.label,
+        }
+      : tab,
+  )
+
+  const formatCredit = (value: number) =>
+    creditVista === 'ejecucion' ? formatShare(value) : formatPresupuestoMillones(value)
+
+  const creditDescription =
+    creditVista === 'ejecucion'
+      ? '% de ejecución = devengado / vigente'
+      : creditUnidad === 'constante'
+        ? `Crédito presupuestado, vigente y devengado · ${
+            closedYear != null ? `pesos constantes de ${closedYear}` : 'pesos constantes'
+          }`
+        : 'Crédito presupuestado, vigente y devengado · pesos nominales'
 
   return (
     <DetailPageShell
@@ -341,7 +416,7 @@ export function PresupuestoNacionalPage() {
                 label="Devengado último cerrado"
                 panelKey="devengado-ultimo-cerrado"
                 value={closed?.creditoDevengado ?? 0}
-                format="millionScale"
+                format="presupuestoMillones"
                 footer={
                   closed?.devengadoPctPib != null
                     ? `${formatShare(closed.devengadoPctPib)} del PIB`
@@ -385,7 +460,7 @@ export function PresupuestoNacionalPage() {
                 label="Año parcial"
                 panelKey="devengado-parcial"
                 value={partial?.creditoDevengado ?? 0}
-                format="millionScale"
+                format="presupuestoMillones"
                 footer={corteNote(partial?.parcial, partial?.corte) ?? 'Año en curso'}
                 sources={SOURCE_BADGES}
               />
@@ -403,7 +478,9 @@ export function PresupuestoNacionalPage() {
               aria-label="Unidad del gasto por finalidad"
             />
             <p className="text-muted-foreground font-mono text-[10px]">
-              {finalidadUnidadLabel(unidad, closedYear)} · clic en una finalidad
+              {finalidadUnidadLabel(unidad, closedYear)}
+              {unidad === 'constante' ? ` · ${PRESUPUESTO_MILLONES_NOTE}` : ''} · clic en
+              una finalidad
             </p>
           </div>
           <TimeSeriesChart
@@ -411,6 +488,8 @@ export function PresupuestoNacionalPage() {
             height={320}
             xAxisYearLabels
             unionDates
+            yMin={stackedYMin}
+            yMax={stackedYMax}
             formatValue={formatStacked}
             yAxisFormatter={formatStacked}
             onSeriesClick={(seriesId, date) => {
@@ -494,7 +573,7 @@ export function PresupuestoNacionalPage() {
                       <div className="flex items-baseline justify-between gap-2 font-mono text-[11px]">
                         <span>{funcion.nombre}</span>
                         <span className="tabular-nums">
-                          {formatMillionScale(funcion.devengado)}
+                          {formatPresupuestoMillones(funcion.devengado)}
                         </span>
                       </div>
                       <div className="bg-muted h-1.5 overflow-hidden rounded-sm">
@@ -517,7 +596,7 @@ export function PresupuestoNacionalPage() {
 
           <DashboardPanel
             title="Presupuesto y ejecución"
-            description="Crédito presupuestado, vigente y devengado · millones de pesos nominales"
+            description={creditDescription}
             panelKey="presupuesto-vs-ejecucion"
             sources={SOURCE_BADGES}
             updatedAt={ejecucion.data?.actualizado}
@@ -540,17 +619,46 @@ export function PresupuestoNacionalPage() {
               </HistorialDialog>
             }
           >
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+              {creditVista === 'montos' ? (
+                <SegmentedTabs
+                  tabs={creditTabs}
+                  value={creditUnidad}
+                  onChange={(id) => setCreditUnidad(id as CreditUnidad)}
+                  aria-label="Unidad de presupuesto y ejecución"
+                />
+              ) : (
+                <span />
+              )}
+              <SegmentedTabs
+                tabs={CREDIT_VISTA_TABS}
+                value={creditVista}
+                onChange={(id) => setCreditVista(id as CreditVista)}
+                aria-label="Vista de presupuesto y ejecución"
+              />
+            </div>
             <TimeSeriesChart
               series={creditSeries}
               height={260}
               xAxisYearLabels
-              formatValue={formatMillionScale}
+              yMin={creditVista === 'ejecucion' ? 0 : undefined}
+              yMax={creditVista === 'ejecucion' ? 100 : undefined}
+              formatValue={formatCredit}
+              yAxisFormatter={formatCredit}
             />
+            {creditVista === 'montos' ? (
+              <p className="text-muted-foreground mt-2 font-mono text-[10px]">
+                {PRESUPUESTO_MILLONES_NOTE}
+                {creditUnidad === 'constante'
+                  ? ' Deflactado con el CER promedio de cada año.'
+                  : ''}
+              </p>
+            ) : null}
           </DashboardPanel>
 
           <DashboardPanel
             title="Recursos y gasto"
-            description={`Pesos constantes de ${closedYear ?? '—'} · años cerrados`}
+            description={`Pesos constantes de ${closedYear ?? '—'} · años cerrados · ${PRESUPUESTO_MILLONES_NOTE}`}
             panelKey="recursos-vs-gasto"
             sources={SOURCE_BADGES}
             updatedAt={ejecucion.data?.actualizado}
@@ -562,7 +670,7 @@ export function PresupuestoNacionalPage() {
               series={resultadoSeries}
               height={260}
               xAxisYearLabels
-              formatValue={formatMillionScale}
+              formatValue={formatPresupuestoMillones}
             />
             <p className="text-muted-foreground mt-2 font-mono text-[10px]">
               El resultado es recursos percibidos menos gasto devengado, deflactado con el
@@ -582,7 +690,7 @@ export function PresupuestoNacionalPage() {
           {partial
             ? ` ${partial.anio}: ${corteNote(true, partial.corte) ?? 'año parcial'}.`
             : ''}
-          {' Montos en millones de pesos, salvo porcentajes.'}
+          {` Montos en millones de pesos, salvo porcentajes. ${PRESUPUESTO_MILLONES_NOTE}`}
         </p>
       }
     />

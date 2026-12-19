@@ -80,6 +80,24 @@ export function formatMillionScale(valueInMillions: number): string {
   return `${sign}${formatNumber(abs)} M`
 }
 
+/**
+ * National-budget amounts already in millions of pesos.
+ * ≥ 1.000.000 M → "123,5 B" (billones = millones de millones).
+ * Smaller values stay in millones: "391.414 M". Never "mil M".
+ */
+export function formatPresupuestoMillones(valueInMillions: number): string {
+  if (!Number.isFinite(valueInMillions)) return '—'
+  const abs = Math.abs(valueInMillions)
+  const sign = valueInMillions < 0 ? '-' : ''
+  if (abs >= 1_000_000) {
+    return `${sign}${formatNumber(abs / 1_000_000, { maximumFractionDigits: 1 })} B`
+  }
+  return `${sign}${formatNumber(abs, { maximumFractionDigits: 0 })} M`
+}
+
+export const PRESUPUESTO_MILLONES_NOTE =
+  'M = millones de pesos. B = billones (millones de millones).'
+
 /** True when `fecha` (ISO date) is more than {@link STALE_DATA_DAYS} before `now`. */
 export function isDataStale(
   fecha: string | null | undefined,
