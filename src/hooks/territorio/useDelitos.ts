@@ -1,7 +1,8 @@
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   fetchDelitosAnio,
   fetchDelitosDepartamentosIndex,
+  fetchDelitosSerie,
   fetchDelitosTipos,
 } from '@/services/seguridad'
 import type { DelitosLevel } from '@/types/seguridad'
@@ -34,18 +35,16 @@ export function useDelitosAnio(level: DelitosLevel, anio: number | null) {
   })
 }
 
-/** Lazy per-year crime payloads used to build a unit time series. */
-export function useDelitosYears(
+/** Lazy per-unit crime series. Fetched only when a unit is selected. */
+export function useDelitosSerie(
   level: DelitosLevel,
-  years: number[],
-  enabled: boolean,
+  id: string | null,
 ) {
-  return useQueries({
-    queries: years.map((anio) => ({
-      queryKey: ['seguridad', 'delitos', level, anio] as const,
-      queryFn: () => fetchDelitosAnio(level, anio),
-      enabled,
-      staleTime: STALE_ANNUAL,
-    })),
+  return useQuery({
+    queryKey: ['seguridad', 'delitos', 'series', level, id],
+    queryFn: () => fetchDelitosSerie(level, id!),
+    enabled: id != null,
+    staleTime: STALE_ANNUAL,
+    retry: 1,
   })
 }

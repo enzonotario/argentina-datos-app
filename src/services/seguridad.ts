@@ -1,9 +1,11 @@
 import { apiGet, API_BASE_URL } from '@/services/api'
 import {
+  DelitoSerieSchema,
   DelitoTipoSchema,
   DelitosDepartamentosYearSchema,
   DelitosIndexSchema,
   DelitosProvinciasYearSchema,
+  type DelitoSerie,
   type DelitoTipo,
   type DelitosIndex,
   type DelitosLevel,
@@ -18,6 +20,8 @@ export const SEGURIDAD_ENDPOINTS = {
   provincias: `${API_BASE_URL}/seguridad/delitos/provincias`,
   provinciasAnio: (anio: number) =>
     `${API_BASE_URL}/seguridad/delitos/provincias/${anio}`,
+  series: (level: DelitosLevel, id: string) =>
+    `${API_BASE_URL}/seguridad/delitos/series/${level}/${id}`,
 } as const
 
 export const SEGURIDAD_SOURCES = {
@@ -29,6 +33,10 @@ export const SEGURIDAD_SOURCES = {
   provincias: {
     name: 'ArgentinaDatos' as const,
     url: SEGURIDAD_ENDPOINTS.provincias,
+  },
+  series: {
+    name: 'ArgentinaDatos' as const,
+    url: `${API_BASE_URL}/seguridad/delitos/series`,
   },
 } as const
 
@@ -127,4 +135,18 @@ export async function fetchDelitosIndex(level: DelitosLevel): Promise<DelitosInd
   return level === 'provincias'
     ? fetchDelitosProvinciasIndex()
     : fetchDelitosDepartamentosIndex()
+}
+
+export async function fetchDelitosSerie(
+  level: DelitosLevel,
+  id: string,
+): Promise<DelitoSerie> {
+  const raw = await apiGet<unknown>(
+    `/seguridad/delitos/series/${level}/${encodeURIComponent(id)}`,
+  )
+  return parseOrThrow(
+    DelitoSerieSchema,
+    raw,
+    `seguridad/delitos/series/${level}/${id}`,
+  )
 }

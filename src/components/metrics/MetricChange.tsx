@@ -10,6 +10,8 @@ interface MetricChangeProps {
   invert?: boolean
   /** Appended after the formatted value, e.g. `pb`. */
   suffix?: string
+  /** When set, replaces the default `formatChange` output. */
+  formatted?: string
 }
 
 export function MetricChange({
@@ -19,6 +21,7 @@ export function MetricChange({
   className,
   invert = false,
   suffix,
+  formatted,
 }: MetricChangeProps) {
   const positive = invert ? value < 0 : value > 0
   const negative = invert ? value > 0 : value < 0
@@ -33,7 +36,7 @@ export function MetricChange({
         className,
       )}
     >
-      {formatChange(value, { asPercent, asRatio })}
+      {formatted ?? formatChange(value, { asPercent, asRatio })}
       {suffix ? ` ${suffix}` : null}
     </span>
   )

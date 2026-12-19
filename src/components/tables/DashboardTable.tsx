@@ -23,6 +23,8 @@ interface DashboardTableProps<T> {
   dense?: boolean
   /** Initial column sort; header arrow reflects this until the user re-sorts. */
   initialSorting?: SortingState
+  onRowClick?: (row: T) => void
+  isRowSelected?: (row: T) => boolean
 }
 
 export function DashboardTable<T>({
@@ -31,6 +33,8 @@ export function DashboardTable<T>({
   className,
   dense = true,
   initialSorting = [],
+  onRowClick,
+  isRowSelected,
 }: DashboardTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>(initialSorting)
 
@@ -96,7 +100,17 @@ export function DashboardTable<T>({
         </thead>
         <tbody>
           {table.getRowModel().rows.map((row) => (
-            <tr key={row.id} className="hover:bg-muted/40 border-b border-border/60">
+            <tr
+              key={row.id}
+              className={cn(
+                'hover:bg-muted/40 border-b border-border/60',
+                onRowClick && 'cursor-pointer',
+                isRowSelected?.(row.original) && 'bg-muted/70',
+              )}
+              onClick={
+                onRowClick ? () => onRowClick(row.original) : undefined
+              }
+            >
               {row.getVisibleCells().map((cell) => {
                 const meta = cell.column.columnDef.meta
                 return (

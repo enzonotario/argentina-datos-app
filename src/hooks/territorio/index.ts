@@ -11,6 +11,6 @@ export {
 export {
   useDelitosAnio,
   useDelitosIndex,
+  useDelitosSerie,
   useDelitosTipos,
-  useDelitosYears,
 } from '@/hooks/territorio/useDelitos'

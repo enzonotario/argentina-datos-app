@@ -21,6 +21,8 @@ const NullableRateSchema = z.number().nullable()
 
 export const DelitoCountRateSchema = z.object({
   hechos: z.number(),
+  /** New field; optional so older year payloads still parse. */
+  victimas: z.number().optional(),
   tasa: NullableRateSchema,
 })
 
@@ -102,3 +104,36 @@ export type DelitoMetrica = 'hechos' | 'tasa' | 'victimas'
 
 /** Catalog sentinel for every crime type. */
 export const DELITO_TIPO_TODOS = 'todos'
+
+/** Default crime type for the unit evolution chart. */
+export const DELITO_TIPO_HOMICIDIOS = '1'
+
+const DelitoSerieCountRateSchema = z.object({
+  hechos: z.number(),
+  victimas: z.number().optional(),
+  tasa: NullableRateSchema,
+})
+
+export const DelitoSeriePointSchema = z.object({
+  anio: z.number(),
+  poblacionAnio: z.number().optional(),
+  total: z.object({
+    hechos: z.number(),
+    victimas: z.number(),
+    tasa: NullableRateSchema,
+  }),
+  tipos: z.record(z.string(), DelitoSerieCountRateSchema),
+})
+
+export type DelitoSeriePoint = z.infer<typeof DelitoSeriePointSchema>
+
+export const DelitoSerieSchema = z.object({
+  id: z.string(),
+  fuente: z.string(),
+  licencia: z.string().optional(),
+  actualizado: z.string(),
+  tasaBase: z.number().optional(),
+  serie: z.array(DelitoSeriePointSchema),
+})
+
+export type DelitoSerie = z.infer<typeof DelitoSerieSchema>

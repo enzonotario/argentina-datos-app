@@ -12,22 +12,25 @@ import { DashboardPanel } from '@/components/panels/DashboardPanel'
 import { DashboardTable } from '@/components/tables/DashboardTable'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { DelitosSeriePanel } from '@/features/territorio/components/DelitosSeriePanel'
+import { DelitoDetalleSheet } from '@/features/territorio/components/DelitoDetalleSheet'
 import { TerritorioSubNav } from '@/features/territorio/components/TerritorioSubNav'
 import { downloadCsv } from '@/features/territorio/lib/csv'
 import {
   delitoMetricValue,
+  findUnidad,
   maxUnit,
   nationalHechos,
+  seriePointForYear,
+  snapshotFromSeriePoint,
+  snapshotFromUnidad,
   valuesById,
-  victimasDisponibles,
 } from '@/features/territorio/lib/delitos'
 import { useDepartamentosIndice } from '@/hooks/territorio/useGeo'
 import {
   useDelitosAnio,
   useDelitosIndex,
+  useDelitosSerie,
   useDelitosTipos,
-  useDelitosYears,
 } from '@/hooks/territorio/useDelitos'
 import { formatDate, formatNumber } from '@/lib/format'
 import { CAPTURE_EXCLUDE_ATTR } from '@/lib/panel-capture'
@@ -86,12 +89,19 @@ export function DelitosPage() {
   const [metrica, setMetrica] = useState<DelitoMetrica>('hechos')
   const [level, setLevel] = useState<DelitosLevel>('departamentos')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [detailOpen, setDetailOpen] = useState(false)
   const [search, setSearch] = useState('')
 
   const anio = anioOverride ?? latestYear
+  const previousAnio =
+    anio != null && years.includes(anio - 1) ? anio - 1 : null
 
   const yearQuery = useDelitosAnio(level, anio)
-  const seriesQueries = useDelitosYears(level, years, selectedId != null)
+  const previousYearQuery = useDelitosAnio(
+    level,
+    selectedId != null ? previousAnio : null,
+  )
+  const serieQuery = useDelitosSerie(level, selectedId)
 
   const names = useMemo(() => {
     const map = new Map<string, { nombre: string; provinciaNombre: string }>()
@@ -150,7 +160,10 @@ export function DelitosPage() {
   const tasaUnavailable = anio != null && anio < 2010
   const selectedName = selectedId
     ? (names.get(selectedId)?.nombre ?? selectedId)
-    : null
+    : ''
+  const selectedProvince = selectedId
+    ? (names.get(selectedId)?.provinciaNombre ?? '')
+    : ''
 
   const tipoNombre =
     tipoId === DELITO_TIPO_TODOS
@@ -163,6 +176,37 @@ export function DelitosPage() {
     indexQuery.isError || yearQuery.isError
       ? 'No se pudieron cargar los delitos'
       : null
+
+  const seriePoint =
+    anio != null ? seriePointForYear(serieQuery.data, anio) : undefined
+  const previousSeriePoint =
+    previousAnio != null
+      ? seriePointForYear(serieQuery.data, previousAnio)
+      : undefined
+  const yearUnit = selectedId ? findUnidad(year, selectedId) : undefined
+  const previousYearUnit = selectedId
+    ? findUnidad(previousYearQuery.data, selectedId)
+    : undefined
+
+  const snapshot = selectedId
+    ? seriePoint
+      ? snapshotFromSeriePoint(selectedId, seriePoint)
+      : yearUnit
+        ? snapshotFromUnidad(yearUnit)
+        : null
+    : null
+  const previousSnapshot = selectedId
+    ? previousSeriePoint
+      ? snapshotFromSeriePoint(selectedId, previousSeriePoint)
+      : previousYearUnit
+        ? snapshotFromUnidad(previousYearUnit)
+        : null
+    : null
+
+  function selectUnit(id: string) {
+    setSelectedId(id)
+    setDetailOpen(true)
+  }
 
   const columns = useMemo<ColumnDef<RankingRow>[]>(
     () => [
@@ -179,7 +223,10 @@ export function DelitosPage() {
           <button
             type="button"
             className="hover:text-foreground text-left underline-offset-2 hover:underline"
-            onClick={() => setSelectedId(row.original.id)}
+            onClick={(event) => {
+              event.stopPropagation()
+              selectUnit(row.original.id)
+            }}
           >
             {getValue<string>()}
           </button>
@@ -259,13 +306,7 @@ export function DelitosPage() {
           <select
             className={nativeSelectClass()}
             value={tipoId}
-            onChange={(e) => {
-              const next = e.target.value
-              setTipoId(next)
-              if (metrica === 'victimas' && !victimasDisponibles(next)) {
-                setMetrica('hechos')
-              }
-            }}
+            onChange={(e) => setTipoId(e.target.value)}
           >
             <option value={DELITO_TIPO_TODOS}>Todos los delitos</option>
             {(tiposQuery.data ?? []).map((t) => (
@@ -283,11 +324,7 @@ export function DelitosPage() {
             onChange={(e) => setMetrica(e.target.value as DelitoMetrica)}
           >
             {METRICA_TABS.map((tab) => (
-              <option
-                key={tab.id}
-                value={tab.id}
-                disabled={tab.id === 'victimas' && !victimasDisponibles(tipoId)}
-              >
+              <option key={tab.id} value={tab.id}>
                 {tab.label}
               </option>
             ))}
@@ -301,6 +338,7 @@ export function DelitosPage() {
             onChange={(e) => {
               setLevel(e.target.value as DelitosLevel)
               setSelectedId(null)
+              setDetailOpen(false)
             }}
           >
             <option value="departamentos">Departamentos</option>
@@ -409,7 +447,7 @@ export function DelitosPage() {
                 palette="greenToRed"
                 valueFormatter={(v) => formatMetric(v, metrica)}
                 selectedId={selectedId}
-                onSelect={setSelectedId}
+                onSelect={selectUnit}
                 height={500}
                 tooltipExtra={(ctx) => [`ID ${ctx.id}`]}
               />
@@ -451,41 +489,31 @@ export function DelitosPage() {
                     data={filteredRanking}
                     columns={columns}
                     initialSorting={[{ id: 'value', desc: true }]}
+                    onRowClick={(row) => selectUnit(row.id)}
+                    isRowSelected={(row) => row.id === selectedId}
                   />
                 </div>
               </div>
             </DashboardPanel>
           </DashboardCell>
         </DashboardRow>
-
-        {selectedId ? (
-          <DashboardRow>
-            <DashboardCell span={12}>
-              <DashboardPanel
-                title="Serie de la unidad"
-                description={selectedName ?? selectedId}
-                panelKey="serie-delitos"
-                sources={SOURCE_BADGES}
-                loading={seriesQueries.some((q) => q.isLoading)}
-                error={
-                  seriesQueries.some((q) => q.isError)
-                    ? 'No se pudo cargar la serie'
-                    : null
-                }
-              >
-                <DelitosSeriePanel
-                  unidadNombre={selectedName ?? selectedId}
-                  unidadId={selectedId}
-                  years={seriesQueries.map((q) => q.data)}
-                  tipoId={tipoId}
-                  metrica={metrica}
-                  loading={seriesQueries.some((q) => q.isLoading)}
-                />
-              </DashboardPanel>
-            </DashboardCell>
-          </DashboardRow>
-        ) : null}
       </DashboardGrid>
+
+      <DelitoDetalleSheet
+        open={detailOpen && selectedId != null}
+        onOpenChange={setDetailOpen}
+        level={level}
+        unitId={selectedId}
+        unitName={selectedName}
+        provinceName={selectedProvince}
+        anio={anio}
+        snapshot={snapshot}
+        previous={previousSnapshot}
+        tipos={tiposQuery.data}
+        serie={serieQuery.data}
+        serieLoading={serieQuery.isLoading}
+        serieError={serieQuery.isError}
+      />
     </div>
   )
 }
