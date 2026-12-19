@@ -21,6 +21,14 @@ export function createEconomiaRoutes(parent: AnyRoute) {
     }),
     createRoute({
       getParentRoute: () => parent,
+      path: '/economia/rem',
+      component: lazyRouteComponent(
+        () => import('@/features/economia/RemPage'),
+        'RemPage',
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => parent,
       path: '/economia/tipo-de-cambio',
       component: lazyRouteComponent(
         () => import('@/features/economia/TipoDeCambioPage'),

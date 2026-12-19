@@ -8,6 +8,7 @@ import {
   fetchHipotecariosUva,
   fetchPlazoFijo,
   fetchPlazoFijoUsd,
+  fetchPlazoFijoUvaPagoPeriodico,
   fetchRendimientos,
 } from '@/services/ahorro'
 import { STALE } from '@/hooks/economia/stale-time'
@@ -81,6 +82,14 @@ export function useHipotecariosUva() {
   return useQuery({
     queryKey: ['economia', 'ahorro', 'hipotecarios-uva'],
     queryFn: fetchHipotecariosUva,
+    staleTime: STALE.daily,
+  })
+}
+
+export function usePlazoFijoUvaPagoPeriodico() {
+  return useQuery({
+    queryKey: ['economia', 'ahorro', 'plazo-fijo-uva-pago-periodico'],
+    queryFn: fetchPlazoFijoUvaPagoPeriodico,
     staleTime: STALE.daily,
   })
 }

@@ -10,6 +10,8 @@ import {
   DataZoomComponent,
   GridComponent,
   LegendComponent,
+  MarkAreaComponent,
+  MarkLineComponent,
   MarkPointComponent,
   TooltipComponent,
 } from 'echarts/components'
@@ -27,6 +29,8 @@ import type {
   DataZoomComponentOption,
   GridComponentOption,
   LegendComponentOption,
+  MarkAreaComponentOption,
+  MarkLineComponentOption,
   MarkPointComponentOption,
   TooltipComponentOption,
 } from 'echarts/components'
@@ -44,6 +48,8 @@ echarts.use([
   DatasetComponent,
   DataZoomComponent,
   MarkPointComponent,
+  MarkAreaComponent,
+  MarkLineComponent,
   CanvasRenderer,
 ])
 
@@ -59,6 +65,8 @@ export type EChartsOption = ComposeOption<
   | DatasetComponentOption
   | DataZoomComponentOption
   | MarkPointComponentOption
+  | MarkAreaComponentOption
+  | MarkLineComponentOption
 >
 
 export default echarts

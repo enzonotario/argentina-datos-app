@@ -78,6 +78,13 @@ export interface Presidente {
   vicepresidente: string
   imagen?: string
   periodoPresidencial?: string
+  partidoImagen?: string
+}
+
+export interface ConfianzaGobiernoPunto {
+  fecha: string
+  valor: number
+  variacion: number
 }
 
 export interface EventoPresidencial {

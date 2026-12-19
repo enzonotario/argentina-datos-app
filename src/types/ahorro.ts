@@ -274,3 +274,32 @@ export interface HipotecarioUvaRow {
   relacionCuotaIngreso: string | null
   financiamiento: string | null
 }
+
+/** UVA time-deposit with periodic interest — `tna`/`tea` are ratios. */
+export const PlazoFijoUvaTasaSchema = z.object({
+  nombre: z.string(),
+  plazoMinDias: z.number(),
+  plazoMaxDias: z.number(),
+  tna: z.number(),
+  tea: z.number(),
+})
+export type PlazoFijoUvaTasa = z.infer<typeof PlazoFijoUvaTasaSchema>
+
+export const PlazoFijoUvaPagoPeriodicoSchema = z.object({
+  id: z.string(),
+  entidad: z.string(),
+  logo: z.string().nullable().optional(),
+  tasas: z.array(PlazoFijoUvaTasaSchema),
+})
+export type PlazoFijoUvaPagoPeriodico = z.infer<typeof PlazoFijoUvaPagoPeriodicoSchema>
+
+export interface PlazoFijoUvaPagoPeriodicoRow {
+  id: string
+  entidad: string
+  nombre: string
+  plazoMinDias: number
+  plazoMaxDias: number
+  plazoLabel: string
+  tnaPercent: number
+  teaPercent: number
+}

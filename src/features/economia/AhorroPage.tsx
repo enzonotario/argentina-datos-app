@@ -13,6 +13,7 @@ import { DashboardTable } from '@/components/tables/DashboardTable'
 import { Badge } from '@/components/ui/badge'
 import { GlossaryText } from '@/components/dashboard/GlossaryText'
 import { EconomiaSubNav } from '@/features/economia/components/EconomiaSubNav'
+import { PlazoFijoUvaPagoPeriodicoPanel } from '@/features/economia/components/PlazoFijoUvaPagoPeriodicoPanel'
 import { TasaRealHoyPanel } from '@/features/economia/components/TasaRealHoyPanel'
 import { KpiSlot } from '@/features/economia/components/KpiSlot'
 import {
@@ -787,6 +788,12 @@ export function AhorroPage() {
                 initialSorting={[{ id: 'tnaPercent', desc: false }]}
               />
             </DashboardPanel>
+          </DashboardCell>
+        </DashboardRow>
+
+        <DashboardRow>
+          <DashboardCell span={12}>
+            <PlazoFijoUvaPagoPeriodicoPanel />
           </DashboardCell>
         </DashboardRow>
 

@@ -35,6 +35,13 @@ const PAGE_DEFS: PageDef[] = [
       })),
   },
   {
+    path: '/economia/rem',
+    load: () =>
+      import('@/features/economia/RemPage').then((m) => ({
+        default: m.RemPage,
+      })),
+  },
+  {
     path: '/economia/tipo-de-cambio',
     load: () =>
       import('@/features/economia/TipoDeCambioPage').then((m) => ({
@@ -154,6 +161,13 @@ const PAGE_DEFS: PageDef[] = [
       })),
   },
   {
+    path: '/gobierno/presidencia',
+    load: () =>
+      import('@/features/gobierno/PresidenciaPage').then((m) => ({
+        default: m.PresidenciaPage,
+      })),
+  },
+  {
     path: '/gobierno/elecciones',
     load: () =>
       import('@/features/gobierno/EleccionesPage').then((m) => ({
@@ -186,6 +200,13 @@ const PAGE_DEFS: PageDef[] = [
     load: () =>
       import('@/features/sociedad/PoblacionPage').then((m) => ({
         default: m.PoblacionPage,
+      })),
+  },
+  {
+    path: '/sociedad/feriados',
+    load: () =>
+      import('@/features/sociedad/FeriadosPage').then((m) => ({
+        default: m.FeriadosPage,
       })),
   },
   {

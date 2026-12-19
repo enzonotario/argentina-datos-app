@@ -25,7 +25,14 @@ export {
   useFciMercadoDinero,
   useFciHistorico,
   useHipotecariosUva,
+  usePlazoFijoUvaPagoPeriodico,
 } from '@/hooks/economia/use-ahorro'
+export {
+  useRemCatalog,
+  useRemInflacionExpectativas,
+  useRemMes,
+  useRemUltimo,
+} from '@/hooks/economia/use-rem'
 export { useLetras } from '@/hooks/economia/use-letras'
 export { useArgCorp } from '@/hooks/economia/use-ons'
 export { useArgCedears } from '@/hooks/economia/use-cedears'

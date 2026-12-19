@@ -53,6 +53,7 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
   '/territorio': ['dashboard', 'mapa'],
   '/datos': ['dataset', 'catalogo'],
   '/economia/inflacion': ['ipc', 'precios'],
+  '/economia/rem': ['expectativas', 'bcra', 'relevamiento'],
   '/economia/tipo-de-cambio': ['dolar', 'blue', 'mep', 'ccl'],
   '/economia/ahorro': ['plazo fijo', 'tasas', 'billetera', 'cuenta remunerada'],
   '/economia/letras': ['lecap', 'boncap'],
@@ -69,6 +70,7 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
   '/gobierno/votaciones': ['actas'],
   '/gobierno/presupuesto': ['fiscal'],
   '/gobierno/ingresos-gastos': ['fiscal', 'imig'],
+  '/gobierno/presidencia': ['presidente', 'icg', 'confianza', 'mandato'],
   '/gobierno/elecciones': [
     'elecciones',
     '2027',
@@ -82,6 +84,7 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
   '/sociedad/empleo': ['desempleo', 'desocupacion', 'trabajo'],
   '/sociedad/pobreza': ['indigencia'],
   '/sociedad/poblacion': ['habitantes'],
+  '/sociedad/feriados': ['calendario', 'feriado', 'bancario'],
   '/territorio/provincias': ['mapa', 'poblacion'],
 }
 
@@ -239,6 +242,23 @@ function registerBlocks(): SearchEntry[] {
   ])
 
   add('panel', '/economia/inflacion', 'Inflación', ['Inflación', 'Historial'])
+  add('panel', '/economia/rem', 'REM', [
+    {
+      title: 'Inflación: expectativas versus realidad',
+      panelKey: 'rem-inflacion-expectativas',
+      keywords: ['ipc', 'rem', 'expectativas'],
+    },
+    {
+      title: 'Dashboard REM',
+      panelKey: 'rem-dashboard',
+      keywords: ['ultimo', 'informe', 'expectativas'],
+    },
+    {
+      title: 'Índice REM',
+      panelKey: 'rem-indice',
+      keywords: ['catalogo', 'informes'],
+    },
+  ])
   add('panel', '/economia/tipo-de-cambio', 'Tipo de cambio', [
     'Tipo de cambio',
     'Últimas cotizaciones',
@@ -273,6 +293,11 @@ function registerBlocks(): SearchEntry[] {
     'Créditos hipotecarios UVA',
     'Tabla hipotecarios UVA',
     'Tasa real — fórmula',
+    {
+      title: 'Plazo fijo UVA con pago periódico',
+      panelKey: 'plazo-fijo-uva-pago-periodico',
+      keywords: ['uva', 'plazo fijo', 'periodico'],
+    },
   ])
   add('card', '/economia/letras', 'Letras', [
     'Mejor TEM',
@@ -397,6 +422,25 @@ function registerBlocks(): SearchEntry[] {
     'Metadatos de fuente',
   ])
   add('panel', '/gobierno/ingresos-gastos', 'Ingresos/gastos', ['Flujo fiscal'])
+  add('card', '/gobierno/presidencia', 'Presidencia', [
+    {
+      title: 'ICG · último',
+      panelKey: 'confianza-gobierno-ultimo',
+      keywords: ['icg', 'confianza', 'gobierno'],
+    },
+  ])
+  add('panel', '/gobierno/presidencia', 'Presidencia', [
+    {
+      title: 'Índice de confianza en el gobierno',
+      panelKey: 'confianza-gobierno',
+      keywords: ['icg', 'utdt', 'confianza'],
+    },
+    {
+      title: 'Presidentes',
+      panelKey: 'presidentes-mandatos',
+      keywords: ['mandato', 'timeline', 'presidente'],
+    },
+  ])
   const ELECCIONES_KEYWORDS = ['polymarket', 'predicciones', 'apuestas', 'milei', 'kicillof']
   add('card', '/gobierno/elecciones', 'Elecciones 2027', [
     {
@@ -454,6 +498,18 @@ function registerBlocks(): SearchEntry[] {
     'Líneas · historial',
   ])
   add('panel', '/sociedad/poblacion', 'Población', ['Población', 'Historial'])
+  add('panel', '/sociedad/feriados', 'Feriados', [
+    {
+      title: 'Feriados del año',
+      panelKey: 'feriados-anio',
+      keywords: ['calendario', 'inamovible', 'puente'],
+    },
+    {
+      title: 'Feriados bancarios',
+      panelKey: 'feriados-bancarios',
+      keywords: ['banco', 'calendario'],
+    },
+  ])
 
   add('panel', '/territorio', 'Territorio', [
     'Mapa · población provincial',

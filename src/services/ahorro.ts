@@ -10,6 +10,7 @@ import {
   FciMercadoDineroItemSchema,
   HipotecarioUvaSchema,
   PlazoFijoSchema,
+  PlazoFijoUvaPagoPeriodicoSchema,
   PlazoFijoUsdSchema,
   type BilleteraArsRow,
   type CuentaRemuneradaArs,
@@ -25,6 +26,8 @@ import {
   type PlazoFijo,
   type PlazoFijoRow,
   type PlazoFijoUsd,
+  type PlazoFijoUvaPagoPeriodico,
+  type PlazoFijoUvaPagoPeriodicoRow,
 } from '@/types/ahorro'
 import { z } from 'zod'
 
@@ -35,6 +38,7 @@ const CuentasUsdArraySchema = z.array(CuentaRemuneradaUsdSchema)
 const CuentasArsArraySchema = z.array(CuentaRemuneradaArsSchema)
 const MercadoDineroArraySchema = z.array(FciMercadoDineroItemSchema)
 const HipotecarioUvaArraySchema = z.array(HipotecarioUvaSchema)
+const PlazoFijoUvaPagoPeriodicoArraySchema = z.array(PlazoFijoUvaPagoPeriodicoSchema)
 
 export const AHORRO_ENDPOINTS = {
   plazoFijo: `${API_BASE_URL}/finanzas/tasas/plazoFijo`,
@@ -48,6 +52,7 @@ export const AHORRO_ENDPOINTS = {
   fciHistorico: (slug: string) =>
     `${API_BASE_URL}/finanzas/fci/fondos/${encodeURIComponent(slug)}/historico`,
   hipotecariosUva: `${API_BASE_URL}/finanzas/creditos/hipotecariosUva`,
+  plazoFijoUvaPagoPeriodico: `${API_BASE_URL}/finanzas/tasas/plazoFijoUvaPagoPeriodico`,
 } as const
 
 export const AHORRO_SOURCES = {
@@ -84,6 +89,12 @@ export const AHORRO_SOURCES = {
   hipotecariosUva: {
     agency: 'ArgentinaDatos' as const,
     url: AHORRO_ENDPOINTS.hipotecariosUva,
+    frequency: 'Snapshot',
+    unit: '% TNA',
+  },
+  plazoFijoUvaPagoPeriodico: {
+    agency: 'ArgentinaDatos' as const,
+    url: AHORRO_ENDPOINTS.plazoFijoUvaPagoPeriodico,
     frequency: 'Snapshot',
     unit: '% TNA',
   },
@@ -425,4 +436,35 @@ export function bestHipotecarioUva(rows: HipotecarioUvaRow[]): HipotecarioUvaRow
 export async function fetchHipotecariosUva(): Promise<HipotecarioUva[]> {
   const raw = await apiGet<unknown>('/finanzas/creditos/hipotecariosUva')
   return HipotecarioUvaArraySchema.parse(raw)
+}
+
+export function toPlazoFijoUvaPagoPeriodicoRows(
+  providers: PlazoFijoUvaPagoPeriodico[],
+): PlazoFijoUvaPagoPeriodicoRow[] {
+  const rows: PlazoFijoUvaPagoPeriodicoRow[] = []
+  for (const provider of providers) {
+    for (const tasa of provider.tasas) {
+      rows.push({
+        id: `${provider.id}-${tasa.plazoMinDias}-${tasa.plazoMaxDias}`,
+        entidad: provider.entidad,
+        nombre: tasa.nombre,
+        plazoMinDias: tasa.plazoMinDias,
+        plazoMaxDias: tasa.plazoMaxDias,
+        plazoLabel: `${tasa.plazoMinDias}–${tasa.plazoMaxDias} días`,
+        tnaPercent: rateToPercent(tasa.tna) ?? tasa.tna * 100,
+        teaPercent: rateToPercent(tasa.tea) ?? tasa.tea * 100,
+      })
+    }
+  }
+  return rows.sort(
+    (a, b) =>
+      a.entidad.localeCompare(b.entidad) || a.plazoMinDias - b.plazoMinDias,
+  )
+}
+
+export async function fetchPlazoFijoUvaPagoPeriodico(): Promise<
+  PlazoFijoUvaPagoPeriodico[]
+> {
+  const raw = await apiGet<unknown>('/finanzas/tasas/plazoFijoUvaPagoPeriodico')
+  return PlazoFijoUvaPagoPeriodicoArraySchema.parse(raw)
 }

@@ -53,6 +53,14 @@ export function createGobiernoRoutes(parent: AnyRoute) {
     }),
     createRoute({
       getParentRoute: () => parent,
+      path: '/gobierno/presidencia',
+      component: lazyRouteComponent(
+        () => import('@/features/gobierno/PresidenciaPage'),
+        'PresidenciaPage',
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => parent,
       path: '/gobierno/elecciones',
       component: lazyRouteComponent(
         () => import('@/features/gobierno/EleccionesPage'),

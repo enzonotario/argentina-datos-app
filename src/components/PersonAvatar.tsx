@@ -11,11 +11,13 @@ interface PersonAvatarProps {
   name: string
   size?: keyof typeof SIZE_PX
   className?: string
+  /** Override the slug-based portrait URL (e.g. the `imagen` field from `/presidentes`). */
+  src?: string | null
 }
 
 /** Round portrait with an initials fallback when the photo is missing. */
-export function PersonAvatar({ name, size = 'md', className }: PersonAvatarProps) {
-  const src = personaImageUrl(name)
+export function PersonAvatar({ name, size = 'md', className, src: srcProp }: PersonAvatarProps) {
+  const src = srcProp || personaImageUrl(name)
   const px = SIZE_PX[size]
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const initials = personaInitials(name)

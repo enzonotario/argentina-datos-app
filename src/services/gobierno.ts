@@ -4,6 +4,7 @@ import type {
   ActaVotacion,
   BloqueCount,
   Diputado,
+  ConfianzaGobiernoPunto,
   EventoPresidencial,
   Presidente,
   ResultadoFiscal,
@@ -159,10 +160,19 @@ const PresidenteSchema = z
     nombre: z.string(),
     inicio: z.string(),
     fin: z.string().nullable(),
-    partido: z.string(),
-    vicepresidente: z.string(),
-    imagen: z.string().optional(),
-    periodoPresidencial: z.string().optional(),
+    partido: z.string().nullable().optional(),
+    vicepresidente: z.string().nullable().optional(),
+    imagen: z.string().nullable().optional(),
+    periodoPresidencial: z.string().nullable().optional(),
+    partidoImagen: z.string().nullable().optional(),
+  })
+  .passthrough()
+
+const ConfianzaGobiernoSchema = z
+  .object({
+    fecha: z.string(),
+    valor: z.number(),
+    variacion: z.number().nullable().optional(),
   })
   .passthrough()
 
@@ -208,6 +218,14 @@ export const GOBIERNO_SOURCES = {
   eventosPresidenciales: {
     name: 'ArgentinaDatos',
     url: 'https://api.argentinadatos.com/v1/eventos/presidenciales',
+  },
+  confianzaGobierno: {
+    name: 'ArgentinaDatos',
+    url: 'https://api.argentinadatos.com/v1/politica/indices/confianza-gobierno',
+  },
+  confianzaGobiernoUltimo: {
+    name: 'ArgentinaDatos',
+    url: 'https://api.argentinadatos.com/v1/politica/indices/confianza-gobierno/ultimo',
   },
   fiscal: {
     name: 'datos.gob.ar',
@@ -375,12 +393,43 @@ export async function fetchSenadoActas(year: number): Promise<ActaVotacion[]> {
 
 export async function fetchPresidentes(): Promise<Presidente[]> {
   const raw = await apiGet<unknown>('/presidentes')
-  return parseArray(PresidenteSchema, raw, 'presidentes')
+  return parseArray(PresidenteSchema, raw, 'presidentes').map((p) => ({
+    ...p,
+    partido: p.partido ?? '',
+    vicepresidente: p.vicepresidente ?? '',
+    imagen: p.imagen ?? undefined,
+    periodoPresidencial: p.periodoPresidencial ?? undefined,
+    partidoImagen: p.partidoImagen ?? undefined,
+  }))
 }
 
 export async function fetchEventosPresidenciales(): Promise<EventoPresidencial[]> {
   const raw = await apiGet<unknown>('/eventos/presidenciales')
   return parseArray(EventoPresidencialSchema, raw, 'eventos/presidenciales')
+}
+
+export async function fetchConfianzaGobierno(): Promise<ConfianzaGobiernoPunto[]> {
+  const raw = await apiGet<unknown>('/politica/indices/confianza-gobierno')
+  return parseArray(ConfianzaGobiernoSchema, raw, 'confianza-gobierno')
+    .map((p) => ({
+      fecha: p.fecha,
+      valor: p.valor,
+      variacion: p.variacion ?? 0,
+    }))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+}
+
+export async function fetchConfianzaGobiernoUltimo(): Promise<ConfianzaGobiernoPunto> {
+  const raw = await apiGet<unknown>('/politica/indices/confianza-gobierno/ultimo')
+  const parsed = ConfianzaGobiernoSchema.safeParse(raw)
+  if (!parsed.success) {
+    throw new Error(`Invalid confianza-gobierno/ultimo response: ${parsed.error.message}`)
+  }
+  return {
+    fecha: parsed.data.fecha,
+    valor: parsed.data.valor,
+    variacion: parsed.data.variacion ?? 0,
+  }
 }
 
 interface SeriesFieldMeta {

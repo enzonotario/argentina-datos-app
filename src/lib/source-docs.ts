@@ -54,6 +54,14 @@ const ARGENTINA_DATOS_ROUTES: Array<{ match: RegExp; operationId: string }> = [
   { match: /^\/v1\/senado\/actas\/?$/, operationId: 'get-senado-actas' },
   { match: /^\/v1\/presidentes\/?$/, operationId: 'get-presidentes' },
   { match: /^\/v1\/eventos\/presidenciales\/?$/, operationId: 'get-eventos-presidenciales' },
+  { match: /^\/v1\/feriados-bancarios\/\d{4}\/?$/, operationId: 'get-feriados-bancarios' },
+  { match: /^\/v1\/feriados\/\d{4}\/?$/, operationId: 'get-feriados' },
+  { match: /^\/v1\/finanzas\/rem\/ultimo\/?$/, operationId: 'get-finanzas-rem-ultimo' },
+  { match: /^\/v1\/finanzas\/rem\/\d{4}\/\d{2}\/?$/, operationId: 'get-finanzas-rem-anio-mes' },
+  { match: /^\/v1\/finanzas\/rem\/?$/, operationId: 'get-finanzas-rem' },
+  { match: /^\/v1\/finanzas\/tasas\/plazoFijoUvaPagoPeriodico\/?$/, operationId: 'get-finanzas-tasas-plazo-fijo-uva-pago-periodico' },
+  { match: /^\/v1\/politica\/indices\/confianza-gobierno\/ultimo\/?$/, operationId: 'get-politica-indices-confianza-gobierno-ultimo' },
+  { match: /^\/v1\/politica\/indices\/confianza-gobierno\/?$/, operationId: 'get-politica-indices-confianza-gobierno' },
 ]
 
 function argentinaDatosDocsUrl(pathname: string): string {
