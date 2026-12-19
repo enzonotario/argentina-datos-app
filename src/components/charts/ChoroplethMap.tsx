@@ -82,7 +82,7 @@ export interface ChoroplethMapProps {
 /** Nudge labels off small province polygons so they do not cover neighbors. */
 const PROVINCE_LABEL_OFFSET: Record<string, [number, number]> = {
   '02': [42, -2], // CABA → Río de la Plata
-  '10': [2, 18], // Catamarca, south on its own polygon
+  '10': [-12, 22], // Catamarca, south on its own polygon
   '18': [10, 8], // Corrientes
   '22': [44, 18], // Chaco, onto the eastern body
   '34': [18, -10], // Formosa
@@ -93,72 +93,8 @@ const PROVINCE_LABEL_OFFSET: Record<string, [number, number]> = {
   '66': [-34, 6], // Salta, west
   '70': [-30, 6], // San Juan, west
   '74': [18, 8], // San Luis, east
-  '86': [-2, 12], // Santiago del Estero, away from Chaco
+  '86': [10, 10], // Santiago del Estero, away from Chaco
   '90': [8, -4], // Tucumán, slight east toward its polygon
-}
-
-function parseCssColor(color: string): [number, number, number] | null {
-  const hex = color.trim()
-  if (hex.startsWith('#')) {
-    const raw = hex.slice(1)
-    const full =
-      raw.length === 3
-        ? raw
-            .split('')
-            .map((c) => c + c)
-            .join('')
-        : raw
-    if (full.length !== 6) return null
-    return [
-      Number.parseInt(full.slice(0, 2), 16),
-      Number.parseInt(full.slice(2, 4), 16),
-      Number.parseInt(full.slice(4, 6), 16),
-    ]
-  }
-  const rgb = hex.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i)
-  if (!rgb) return null
-  return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])]
-}
-
-function mixHex(a: string, b: string, t: number): string {
-  const from = parseCssColor(a)
-  const to = parseCssColor(b)
-  if (!from || !to) return a
-  const u = Math.max(0, Math.min(1, t))
-  const channel = (i: number) => Math.round(from[i]! + (to[i]! - from[i]!) * u)
-  return `#${[channel(0), channel(1), channel(2)]
-    .map((n) => n.toString(16).padStart(2, '0'))
-    .join('')}`
-}
-
-function colorOnRamp(
-  colors: string[],
-  value: number,
-  min: number,
-  max: number,
-): string {
-  if (colors.length === 0) return '#888888'
-  if (colors.length === 1 || max === min) return colors[colors.length - 1]!
-  const u = Math.max(0, Math.min(1, (value - min) / (max - min)))
-  const scaled = u * (colors.length - 1)
-  const i = Math.min(colors.length - 2, Math.floor(scaled))
-  return mixHex(colors[i]!, colors[i + 1]!, scaled - i)
-}
-
-function relativeLuminance(color: string): number {
-  const rgb = parseCssColor(color)
-  if (!rgb) return 0.5
-  const linear = rgb.map((channel) => {
-    const s = channel / 255
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!
-}
-
-function labelContrast(fill: string): { color: string; halo: string } {
-  return relativeLuminance(fill) > 0.42
-    ? { color: '#111827', halo: '#ffffff' }
-    : { color: '#f8fafc', halo: '#0f172a' }
 }
 
 function scaledLabelOffset(
@@ -314,11 +250,6 @@ export function ChoroplethMap({
         showLabels && level === 'provincias'
           ? scaledLabelOffset(PROVINCE_LABEL_OFFSET[id], mapWidth)
           : undefined
-      const fill =
-        hasValue && painted != null
-          ? colorOnRamp(ramp, painted, scaledMin, scaledMax)
-          : emptyColor
-      const contrast = labelContrast(fill)
       return {
         name: id,
         id,
@@ -326,13 +257,7 @@ export function ChoroplethMap({
         raw: hasValue ? raw : null,
         selected: selectedId === id,
         itemStyle: hasValue ? undefined : { areaColor: emptyColor },
-        label: showLabels
-          ? {
-              ...(labelOffset ? { offset: labelOffset } : {}),
-              color: contrast.color,
-              textBorderColor: contrast.halo,
-            }
-          : undefined,
+        label: labelOffset ? { offset: labelOffset } : undefined,
       }
     })
 
@@ -474,16 +399,15 @@ export function ChoroplethMap({
           },
           label: {
             show: showLabels,
-            fontSize: mapWidth > 0 && mapWidth < 480 ? 6 : 9,
-            lineHeight: mapWidth > 0 && mapWidth < 480 ? 8 : 11,
+            fontSize: mapWidth > 0 && mapWidth < 480 ? 7 : 10,
+            lineHeight: mapWidth > 0 && mapWidth < 480 ? 9 : 12,
             fontFamily: 'IBM Plex Sans, sans-serif',
             color: isDark ? '#f8fafc' : '#111827',
-            textBorderColor: isDark ? '#0f172a' : '#ffffff',
-            textBorderWidth: 3,
-            textShadowColor: isDark
-              ? 'rgba(15, 23, 42, 0.85)'
-              : 'rgba(255, 255, 255, 0.9)',
-            textShadowBlur: 4,
+            backgroundColor: isDark
+              ? 'rgba(15, 23, 42, 0.82)'
+              : 'rgba(255, 255, 255, 0.88)',
+            borderRadius: 2,
+            padding: [1, 3],
             formatter: (params: unknown) => {
               const p = params as {
                 name?: string
