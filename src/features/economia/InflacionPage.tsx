@@ -3,6 +3,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
 import { DashboardTable } from '@/components/tables/DashboardTable'
 import { DetailPageShell } from '@/features/economia/components/DetailPageShell'
+import { InflacionAcumuladaPresidentesPanel } from '@/features/economia/components/InflacionAcumuladaPresidentesPanel'
 import { filterByRange } from '@/features/economia/lib/range'
 import { computeSeriesStats, toDatedValues } from '@/features/economia/lib/stats'
 import { useInflacionInteranual, useInflacionMensual } from '@/hooks/economia'
@@ -122,6 +123,7 @@ export function InflacionPage() {
         mensualFiltered.length === 0
       }
       chart={<TimeSeriesChart series={series} height={320} presidentialBands />}
+      afterChart={<InflacionAcumuladaPresidentesPanel />}
       table={
         <DashboardTable
           data={tableRows}

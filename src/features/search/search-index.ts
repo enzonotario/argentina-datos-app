@@ -245,7 +245,15 @@ function registerBlocks(): SearchEntry[] {
     'Mercado · losers',
   ])
 
-  add('panel', '/economia/inflacion', 'Inflación', ['Inflación', 'Historial'])
+  add('panel', '/economia/inflacion', 'Inflación', [
+    'Inflación',
+    {
+      title: 'Inflación acumulada por presidente',
+      panelKey: 'inflacion-acumulada-presidentes',
+      keywords: ['mandato', 'presidente', 'acumulada'],
+    },
+    'Historial',
+  ])
   add('panel', '/economia/rem', 'REM', [
     {
       title: 'Inflación: expectativas versus realidad',

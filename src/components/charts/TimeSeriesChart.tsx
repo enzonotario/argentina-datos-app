@@ -53,6 +53,25 @@ interface TimeSeriesChartProps {
   unionDates?: boolean
   /** Fixed Y axis minimum (default: auto-scaled). */
   yMin?: number
+  /** Fixed Y axis maximum (default: auto-scaled). */
+  yMax?: number
+  /**
+   * Y axis scale. Default `value`. `log` requires strictly positive series
+   * values (plot a price index if a series starts at 0).
+   */
+  yScale?: 'value' | 'log'
+  /** Optional Y axis title. Default none. */
+  yAxisName?: string
+  /**
+   * Optional Y tick formatter. When omitted, axis ticks use `formatValue`
+   * (or the default compact number format).
+   */
+  yAxisFormatter?: (value: number) => string
+  /**
+   * Show calendar years on the category x-axis at a density that fits the
+   * chart width. Default false: labels stay as the raw date strings.
+   */
+  xAxisYearLabels?: boolean
   /**
    * Optional portrait URL per series name. When set, a circular marker is
    * drawn at the last non-null point of that line.
@@ -64,10 +83,32 @@ interface TimeSeriesChartProps {
    */
   seriesEndValueLabels?: boolean
   /**
+   * When true, keep last-value labels on narrow charts if they fit without
+   * overflow or overlap; otherwise portraits only. Default false so existing
+   * charts keep the 480px cutoff.
+   */
+  seriesEndValueLabelsFit?: boolean
+  /**
+   * Nudge nearby line-end portraits apart. Default true. Set false to keep
+   * each portrait on its line end.
+   */
+  seriesEndImageSpread?: boolean
+  /**
    * Overlay presidential-term background bands from `/v1/presidentes`.
    * Default false so existing charts stay unchanged.
    */
   presidentialBands?: boolean
+  /**
+   * Custom axis tooltip HTML. When omitted, the default value tooltip is used.
+   * Only series with a numeric value at `date` are passed.
+   */
+  tooltipFormatter?: (date: string, items: TimeSeriesTooltipItem[]) => string
+}
+
+export interface TimeSeriesTooltipItem {
+  seriesName: string
+  date: string
+  value: number
 }
 
 const PORTRAIT_X_OFFSET = 14
@@ -100,18 +141,34 @@ function lastNumericIndex(values: Array<number | null>): number {
   return -1
 }
 
+function yAxisRatio(
+  value: number,
+  yMin: number,
+  yMax: number,
+  logScale: boolean,
+): number {
+  if (!logScale) {
+    const span = yMax - yMin || 1
+    return (value - yMin) / span
+  }
+  const lo = Math.log(Math.max(yMin, Number.MIN_VALUE))
+  const hi = Math.log(Math.max(yMax, yMin * 1.01, Number.MIN_VALUE))
+  const span = hi - lo || 1
+  return (Math.log(Math.max(value, Number.MIN_VALUE)) - lo) / span
+}
+
 /** Vertical pixel nudges so nearby line-end portraits do not stack. */
 function portraitYOffsets(
   values: number[],
   yMin: number,
   yMax: number,
   plotHeight: number,
+  logScale = false,
 ): number[] {
   if (values.length === 0) return []
-  const span = yMax - yMin || 1
   const items = values.map((value, index) => ({
     index,
-    yPx: (1 - (value - yMin) / span) * plotHeight,
+    yPx: (1 - yAxisRatio(value, yMin, yMax, logScale)) * plotHeight,
     offset: 0,
   }))
   items.sort((a, b) => a.yPx - b.yPx)
@@ -133,6 +190,74 @@ function portraitYOffsets(
     offsets[items[i]!.index] = placed[i]! - items[i]!.yPx
   }
   return offsets
+}
+
+function rectsOverlap(
+  a: { left: number; right: number; top: number; bottom: number },
+  b: { left: number; right: number; top: number; bottom: number },
+  pad = 2,
+): boolean {
+  return !(
+    a.right + pad <= b.left ||
+    b.right + pad <= a.left ||
+    a.bottom + pad <= b.top ||
+    b.bottom + pad <= a.top
+  )
+}
+
+function categoryCenterX(
+  index: number,
+  count: number,
+  gridLeft: number,
+  plotWidth: number,
+): number {
+  if (count <= 1) return gridLeft + plotWidth / 2
+  const band = plotWidth / count
+  return gridLeft + band * (index + 0.5)
+}
+
+const YEAR_LABEL_STEPS = [1, 2, 5, 10, 20] as const
+
+/** First category index of each year to label, spaced so ticks stay readable. */
+function yearAxisShownIndexes(categories: string[], plotWidth: number): Set<number> {
+  const firstIndexByYear = new Map<number, number>()
+  for (let i = 0; i < categories.length; i++) {
+    const year = Number(categories[i]!.slice(0, 4))
+    if (!Number.isFinite(year)) continue
+    if (!firstIndexByYear.has(year)) firstIndexByYear.set(year, i)
+  }
+  const years = [...firstIndexByYear.keys()].sort((a, b) => a - b)
+  const shown = new Set<number>()
+  if (years.length === 0) return shown
+
+  const firstYear = years[0]!
+  const lastYear = years[years.length - 1]!
+  const minGapPx = plotWidth < 360 ? 40 : 48
+  const maxLabels = Math.max(3, Math.floor(Math.max(plotWidth, 1) / minGapPx))
+
+  const countForStep = (step: number) => {
+    let count = 0
+    for (const year of years) {
+      if (year === firstYear || year === lastYear || year % step === 0) count++
+    }
+    return count
+  }
+
+  let step: number = YEAR_LABEL_STEPS[YEAR_LABEL_STEPS.length - 1]!
+  for (const candidate of YEAR_LABEL_STEPS) {
+    if (countForStep(candidate) <= maxLabels) {
+      step = candidate
+      break
+    }
+  }
+
+  for (const year of years) {
+    if (year === firstYear || year === lastYear || year % step === 0) {
+      const index = firstIndexByYear.get(year)
+      if (index != null) shown.add(index)
+    }
+  }
+  return shown
 }
 
 function measureLabelWidth(text: string): number {
@@ -308,9 +433,17 @@ function TimeSeriesChartView({
   formatValue,
   unionDates = false,
   yMin,
+  yMax,
+  yScale = 'value',
+  yAxisName,
+  yAxisFormatter,
+  xAxisYearLabels = false,
   seriesEndImages,
   seriesEndValueLabels,
+  seriesEndValueLabelsFit = false,
+  seriesEndImageSpread = true,
   presidentialBands: _presidentialBands = false,
+  tooltipFormatter,
   mandatos,
   portraits,
 }: TimeSeriesChartViewProps) {
@@ -330,7 +463,8 @@ function TimeSeriesChartView({
   const hasEndImages = endImageEntries.length > 0
   const wantsEndValueLabels = hasEndImages && (seriesEndValueLabels ?? true)
   const showEndValueLabels =
-    wantsEndValueLabels && containerWidth >= END_VALUE_LABEL_MIN_CHART_WIDTH
+    wantsEndValueLabels &&
+    (seriesEndValueLabelsFit || containerWidth >= END_VALUE_LABEL_MIN_CHART_WIDTH)
   const estimatedLegendGridTop = useMemo(() => {
     const bandPad = mandatos.length > 0 ? 8 : 0
     if (!showLegend) return (hasEndImages ? 16 : 12) + bandPad
@@ -449,10 +583,16 @@ function TimeSeriesChartView({
     const allValues = lineEnds.flatMap((end) =>
       end.values.filter((v): v is number => v != null && Number.isFinite(v)),
     )
-    const axisMin = yMin ?? (allValues.length ? Math.min(...allValues) : 0)
+    const logScale = yScale === 'log'
+    const fallbackMin = logScale ? 1 : 0
+    const axisMin = yMin ?? (allValues.length ? Math.min(...allValues) : fallbackMin)
     const dataMax = allValues.length ? Math.max(...allValues) : axisMin + 1
-    const axisMax = dataMax <= axisMin ? axisMin + 1 : dataMax
-    const yOffsets = portraitYOffsets(markedValues, axisMin, axisMax, plotHeight)
+    const axisMax =
+      yMax ??
+      (dataMax <= axisMin ? axisMin * (logScale ? 10 : 1) + (logScale ? 0 : 1) : dataMax)
+    const yOffsets = seriesEndImageSpread
+      ? portraitYOffsets(markedValues, axisMin, axisMax, plotHeight, logScale)
+      : markedValues.map(() => 0)
     const offsetByName = new Map(marked.map((end, i) => [end.name, yOffsets[i] ?? 0]))
     const endLabelByName = new Map(
       marked.map((end) => [end.name, fmt(end.lastValue as number)]),
@@ -460,17 +600,79 @@ function TimeSeriesChartView({
     const maxEndLabelWidth = showEndValueLabels
       ? Math.max(0, ...[...endLabelByName.values()].map(measureLabelWidth))
       : 0
-    const gridRight = !hasEndImages
+    const labelsGridRight = Math.ceil(
+      PORTRAIT_RIGHT_EXTENT +
+        END_VALUE_LABEL_GAP +
+        maxEndLabelWidth +
+        END_VALUE_LABEL_EDGE_PAD,
+    )
+    const gridLeft = yAxisName ? 72 : 52
+    let labelsVisible = showEndValueLabels
+    let gridRight = !hasEndImages
       ? 12
-      : showEndValueLabels
-        ? Math.ceil(
-            PORTRAIT_RIGHT_EXTENT +
-              END_VALUE_LABEL_GAP +
-              maxEndLabelWidth +
-              END_VALUE_LABEL_EDGE_PAD,
-          )
+      : labelsVisible
+        ? labelsGridRight
         : PORTRAIT_ONLY_GRID_RIGHT
-    const plotWidth = Math.max(0, containerWidth - 52 - gridRight)
+    let plotWidth = Math.max(0, containerWidth - gridLeft - gridRight)
+
+    if (labelsVisible && seriesEndValueLabelsFit && marked.length > 0) {
+      const n = categories.length
+      const portraits = marked.map((end, i) => {
+        const cx =
+          categoryCenterX(end.lastIndex, n, gridLeft, plotWidth) + PORTRAIT_X_OFFSET
+        const cy =
+          gridTop +
+          (1 - yAxisRatio(end.lastValue as number, axisMin, axisMax, logScale)) *
+            plotHeight +
+          (yOffsets[i] ?? 0)
+        const half = PORTRAIT_MARKER_SIZE / 2
+        return {
+          left: cx - half,
+          right: cx + half,
+          top: cy - half,
+          bottom: cy + half,
+          cy,
+        }
+      })
+      const labels = marked.map((end, i) => {
+        const text = endLabelByName.get(end.name) ?? ''
+        const width = measureLabelWidth(text)
+        const portrait = portraits[i]!
+        const left = portrait.right + END_VALUE_LABEL_GAP
+        const half = END_VALUE_LABEL_FONT_SIZE / 2
+        return {
+          left,
+          right: left + width,
+          top: portrait.cy - half,
+          bottom: portrait.cy + half,
+        }
+      })
+      const overflow = labels.some(
+        (label) => label.right > containerWidth - END_VALUE_LABEL_EDGE_PAD,
+      )
+      let overlap = false
+      for (let i = 0; i < labels.length && !overlap; i++) {
+        for (let j = i + 1; j < labels.length; j++) {
+          if (rectsOverlap(labels[i]!, labels[j]!)) {
+            overlap = true
+            break
+          }
+        }
+        for (let j = 0; j < portraits.length && !overlap; j++) {
+          if (i === j) continue
+          if (rectsOverlap(labels[i]!, portraits[j]!)) overlap = true
+        }
+      }
+      if (overflow || overlap || plotWidth <= 0) {
+        labelsVisible = false
+        gridRight = hasEndImages ? PORTRAIT_ONLY_GRID_RIGHT : 12
+        plotWidth = Math.max(0, containerWidth - gridLeft - gridRight)
+      }
+    }
+
+    const yearLabelIndexes = xAxisYearLabels
+      ? yearAxisShownIndexes(categories, plotWidth)
+      : null
     const bandMarkArea =
       mandatos.length > 0
         ? presidentialBandsMarkArea(mandatos, categories, {
@@ -485,7 +687,7 @@ function TimeSeriesChartView({
       animation: false,
       color: palette,
       grid: {
-        left: 52,
+        left: gridLeft,
         right: gridRight,
         top: gridTop,
         bottom: gridBottom,
@@ -513,11 +715,35 @@ function TimeSeriesChartView({
           fontSize: 11,
           fontFamily: 'IBM Plex Mono, monospace',
         },
-        valueFormatter: (value) => {
-          const n = typeof value === 'number' ? value : Number(value)
-          if (!Number.isFinite(n)) return '—'
-          return fmt(n)
-        },
+        ...(tooltipFormatter
+          ? {
+              formatter: (raw: unknown) => {
+                const params = Array.isArray(raw) ? raw : [raw]
+                const first = params[0] as
+                  | { axisValue?: unknown; axisValueLabel?: unknown }
+                  | undefined
+                const date = String(first?.axisValueLabel ?? first?.axisValue ?? '')
+                const items: TimeSeriesTooltipItem[] = []
+                for (const entry of params) {
+                  const row = entry as {
+                    seriesName?: unknown
+                    value?: unknown
+                  }
+                  const n = typeof row.value === 'number' ? row.value : Number(row.value)
+                  if (!Number.isFinite(n) || typeof row.seriesName !== 'string') continue
+                  if (!row.seriesName) continue
+                  items.push({ seriesName: row.seriesName, date, value: n })
+                }
+                return tooltipFormatter(date, items)
+              },
+            }
+          : {
+              valueFormatter: (value: unknown) => {
+                const n = typeof value === 'number' ? value : Number(value)
+                if (!Number.isFinite(n)) return '—'
+                return fmt(n)
+              },
+            }),
       },
       xAxis: {
         type: 'category',
@@ -527,20 +753,40 @@ function TimeSeriesChartView({
           fontSize: 10,
           fontFamily: 'IBM Plex Mono, monospace',
           hideOverlap: true,
+          ...(yearLabelIndexes
+            ? {
+                interval: (index: number) => yearLabelIndexes.has(index),
+                formatter: (value: string) => String(value).slice(0, 4),
+              }
+            : {}),
         },
         axisLine: { lineStyle: { color: tokens.border } },
         axisTick: { show: false },
       },
       yAxis: {
-        type: 'value',
-        scale: yMin == null,
+        type: yScale === 'log' ? 'log' : 'value',
+        scale: yMin == null && yMax == null,
         min: yMin,
+        max: yMax,
+        ...(yAxisName
+          ? {
+              name: yAxisName,
+              nameLocation: 'middle' as const,
+              nameGap: 42,
+              nameTextStyle: {
+                color: tokens.muted,
+                fontSize: 10,
+                fontFamily: 'IBM Plex Mono, monospace',
+              },
+            }
+          : {}),
         splitLine: { lineStyle: { color: tokens.border, type: 'dashed', opacity: 0.6 } },
         axisLabel: {
           color: tokens.muted,
           fontSize: 10,
           fontFamily: 'IBM Plex Mono, monospace',
-          formatter: (value: number) => axisFmt(value),
+          formatter: (value: number) =>
+            yAxisFormatter ? yAxisFormatter(value) : axisFmt(value),
         },
       },
       series: [...series.map((s, index) => {
@@ -582,7 +828,7 @@ function TimeSeriesChartView({
                 symbolKeepAspect: true,
                 clip: false,
                 label:
-                  showEndValueLabels && endLabel
+                  labelsVisible && endLabel
                     ? {
                         show: true,
                         position: 'right' as const,
@@ -666,6 +912,12 @@ function TimeSeriesChartView({
     formatValue,
     unionDates,
     yMin,
+    yMax,
+    yScale,
+    yAxisName,
+    yAxisFormatter,
+    xAxisYearLabels,
+    tooltipFormatter,
     height,
     hasEndImages,
     seriesEndImages,
@@ -673,6 +925,8 @@ function TimeSeriesChartView({
     palette,
     endSymbols,
     showEndValueLabels,
+    seriesEndValueLabelsFit,
+    seriesEndImageSpread,
     gridTop,
     mandatos,
     portraits,

@@ -33,6 +33,8 @@ interface DetailPageShellProps {
   chartEmpty?: boolean
   table: ReactNode
   tableTitle?: string
+  /** Optional block rendered between the main chart and the history table. */
+  afterChart?: ReactNode
   extra?: ReactNode
 }
 
@@ -58,6 +60,7 @@ export function DetailPageShell({
   chartEmpty,
   table,
   tableTitle = 'Historial',
+  afterChart,
   extra,
 }: DetailPageShellProps) {
   const panelSources = sources ?? [{ name: meta.agency, url: meta.url }]
@@ -119,6 +122,8 @@ export function DetailPageShell({
       >
         {chart}
       </DashboardPanel>
+
+      {afterChart}
 
       <DashboardPanel
         title={tableTitle}
