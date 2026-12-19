@@ -73,6 +73,16 @@ function formatTableMetric(value: number, metrica: DelitoMetrica): string {
   return formatNumber(value, { maximumFractionDigits: 0 })
 }
 
+function departmentLabel(
+  nombre: string,
+  provinciaNombre: string | undefined,
+  level: DelitosLevel,
+): string {
+  if (level !== 'departamentos') return nombre
+  if (!provinciaNombre || provinciaNombre === nombre) return nombre
+  return `${nombre} · ${provinciaNombre}`
+}
+
 export function DelitosPage() {
   const indexQuery = useDelitosIndex()
   const tiposQuery = useDelitosTipos()
@@ -140,7 +150,10 @@ export function DelitosPage() {
   }, [year, names, tipoId, metrica, level])
 
   const top = year ? maxUnit(year, tipoId, metrica) : null
-  const topName = top ? (names.get(top.id)?.nombre ?? top.id) : null
+  const topNamed = top ? names.get(top.id) : undefined
+  const topName = top
+    ? departmentLabel(topNamed?.nombre ?? top.id, topNamed?.provinciaNombre, level)
+    : null
   const totalPais = year ? nationalHechos(year, tipoId) : null
   const residual = year?.residual.hechos ?? null
   const tasaUnavailable = anio != null && anio < 2010
@@ -192,18 +205,28 @@ export function DelitosPage() {
       {
         accessorKey: 'nombre',
         header: level === 'provincias' ? 'Provincia' : 'Departamento',
-        cell: ({ row, getValue }) => (
-          <button
-            type="button"
-            className="hover:text-foreground text-left underline-offset-2 hover:underline"
-            onClick={(event) => {
-              event.stopPropagation()
-              select(row.original.id)
-            }}
-          >
-            {getValue<string>()}
-          </button>
-        ),
+        cell: ({ row, getValue }) => {
+          const province = level === 'departamentos' ? row.original.provinciaNombre : ''
+          const title = departmentLabel(getValue<string>(), province || undefined, level)
+          return (
+            <button
+              type="button"
+              className="hover:text-foreground max-w-[16rem] text-left underline-offset-2 hover:underline"
+              title={title}
+              onClick={(event) => {
+                event.stopPropagation()
+                select(row.original.id)
+              }}
+            >
+              <span className="block truncate">{getValue<string>()}</span>
+              {province && province !== getValue<string>() ? (
+                <span className="text-muted-foreground block truncate font-mono text-[10px]">
+                  {province}
+                </span>
+              ) : null}
+            </button>
+          )
+        },
       },
       ...(level === 'departamentos'
         ? [

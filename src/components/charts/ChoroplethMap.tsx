@@ -111,6 +111,104 @@ function defaultFormatter(value: number): string {
   return value.toLocaleString('es-AR')
 }
 
+/** Below this map width the visualMap sits under the chart so it cannot cover Patagonia. */
+const COMPACT_LEGEND_MAX_WIDTH = 640
+
+function parseCssRgb(color: string): [number, number, number] | null {
+  const hex = color.trim().match(/^#([0-9a-f]{6})$/i)
+  if (hex) {
+    const n = Number.parseInt(hex[1]!, 16)
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  }
+  const rgb = color.trim().match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i)
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])]
+  return null
+}
+
+function colorAtRamp(ramp: string[], t: number): string {
+  if (ramp.length === 0) return '#888888'
+  if (ramp.length === 1) return ramp[0]!
+  const x = Math.max(0, Math.min(1, t)) * (ramp.length - 1)
+  const i = Math.min(ramp.length - 2, Math.floor(x))
+  const frac = x - i
+  const a = parseCssRgb(ramp[i]!)
+  const b = parseCssRgb(ramp[i + 1]!)
+  if (!a || !b) return ramp[Math.round(x)] ?? ramp[0]!
+  const mix = (channel: 0 | 1 | 2) =>
+    Math.round(a[channel] + (b[channel] - a[channel]) * frac)
+  return `rgb(${mix(0)}, ${mix(1)}, ${mix(2)})`
+}
+
+type CompactLegendModel =
+  | {
+      kind: 'piecewise'
+      muted: string
+      pieces: Array<{ color: string; label: string }>
+    }
+  | {
+      kind: 'continuous'
+      muted: string
+      colors: string[]
+      minLabel: string
+      maxLabel: string
+    }
+
+function ChoroplethCompactLegend({ model }: { model: CompactLegendModel }) {
+  if (model.kind === 'piecewise') {
+    return (
+      <div
+        className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2 py-1.5"
+        role="img"
+        aria-label="Leyenda del mapa"
+      >
+        {model.pieces.map((piece) => (
+          <span
+            key={`${piece.label}-${piece.color}`}
+            className="inline-flex max-w-full items-center gap-1 font-mono text-[9px] leading-none"
+            style={{ color: model.muted }}
+            title={piece.label}
+          >
+            <span
+              className="size-2.5 shrink-0 rounded-[1px]"
+              style={{ backgroundColor: piece.color }}
+            />
+            <span className="max-w-[11rem] truncate">{piece.label}</span>
+          </span>
+        ))}
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className="flex flex-col gap-1 px-2 py-1.5 font-mono text-[10px] leading-none"
+      style={{ color: model.muted }}
+      role="img"
+      aria-label={`Leyenda del mapa: ${model.minLabel} a ${model.maxLabel}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className="min-w-0 truncate" title={model.minLabel}>
+          {model.minLabel}
+        </span>
+        <span className="min-w-0 truncate text-right" title={model.maxLabel}>
+          {model.maxLabel}
+        </span>
+      </div>
+      <span
+        className="h-2 w-full rounded-sm"
+        style={{
+          background: `linear-gradient(to right, ${model.colors.join(', ')})`,
+        }}
+      />
+    </div>
+  )
+}
+
+function isCompactLegendWidth(mapWidth: number): boolean {
+  if (mapWidth > 0) return mapWidth < COMPACT_LEGEND_MAX_WIDTH
+  return typeof window !== 'undefined' && window.innerWidth < COMPACT_LEGEND_MAX_WIDTH
+}
+
 function ensureRegistered(key: string, geo: GeoFeatureCollection): void {
   if (registeredMaps.has(key)) return
   // Clone so the query cache is not mutated if the chart library annotates features.
@@ -154,7 +252,9 @@ export function ChoroplethMap({
   const tokens = useChartThemeTokens()
   const chartRef = useRef<ReactEChartsCore>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
+  const chartBoxRef = useRef<HTMLDivElement>(null)
   const [mapWidth, setMapWidth] = useState(0)
+  const compactLegend = isCompactLegendWidth(mapWidth)
 
   const isDark =
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
@@ -173,14 +273,15 @@ export function ChoroplethMap({
   }, [geoQuery.data, level])
 
   useEffect(() => {
-    const el = wrapRef.current
-    if (!el) return
+    const wrap = wrapRef.current
+    if (!wrap) return
     const observer = new ResizeObserver(() => {
-      setMapWidth(el.clientWidth)
+      setMapWidth(wrap.clientWidth)
       chartRef.current?.getEchartsInstance()?.resize()
     })
-    observer.observe(el)
-    setMapWidth(el.clientWidth)
+    observer.observe(wrap)
+    if (chartBoxRef.current) observer.observe(chartBoxRef.current)
+    setMapWidth(wrap.clientWidth)
     return () => observer.disconnect()
   }, [geoQuery.data])
 
@@ -192,7 +293,10 @@ export function ChoroplethMap({
     })
   }, [])
 
-  const option = useMemo<EChartsMapOption | null>(() => {
+  const chartModel = useMemo<{
+    option: EChartsMapOption
+    legend: CompactLegendModel | null
+  } | null>(() => {
     if (!geoQuery.data) return null
     const key = mapKey(level)
     ensureRegistered(key, geoQuery.data)
@@ -271,169 +375,197 @@ export function ChoroplethMap({
         ? (['Superávit', 'Déficit'] as [string, string])
         : (['Mayor', 'Menor'] as [string, string]))
 
-    return {
-      animation: false,
-      tooltip: {
-        trigger: 'item',
-        backgroundColor: tokens.popover,
-        borderColor: tokens.border,
-        textStyle: {
-          color: tokens.foreground,
-          fontSize: 11,
-          fontFamily: 'IBM Plex Sans, sans-serif',
-        },
-        formatter: (params: unknown) => {
-          const p = params as {
-            name?: string
-            data?: { id?: string; raw?: number | null }
-          }
-          const id = p.data?.id ?? p.name ?? ''
-          const props = propertiesById.get(id)
-          const nombre = props?.nombre ?? id
-          const provincia = props?.provinciaNombre
-          const raw = p.data?.raw
-          const lines = [`<strong>${escapeHtml(nombre)}</strong>`]
-          if (provincia && provincia !== nombre) {
-            lines.push(escapeHtml(provincia))
-          }
-          if (raw == null || !Number.isFinite(raw)) {
-            lines.push('Sin dato')
-          } else {
-            lines.push(escapeHtml(valueFormatter(raw)))
-          }
-          if (props) {
-            const extra = tooltipExtra?.({
-              id,
-              properties: props,
-              value: raw ?? null,
-            })
-            for (const line of extra ?? []) lines.push(escapeHtml(line))
-          }
-          return lines.join('<br/>')
-        },
-      },
-      visualMap: usePiecewise
+    const pieceLabel = (min: number, max: number) =>
+      `${valueFormatter(unscaleValue(min, scale))} – ${valueFormatter(unscaleValue(max, scale))}`
+
+    const formatContinuous = (t: number): string => {
+      if (!robust) return valueFormatter(unscaleValue(t, scale))
+      if (robust.diverging) {
+        if (t >= 1 - 1e-9) return `≥ ${valueFormatter(robust.cap)}`
+        if (t <= -1 + 1e-9) return `≤ ${valueFormatter(-robust.cap)}`
+        if (Math.abs(t) < 1e-9) return valueFormatter(0)
+        const raw = Math.sign(t) * robust.cap * t * t
+        return valueFormatter(raw)
+      }
+      if (t >= 1 - 1e-9) return `≥ ${valueFormatter(robust.cap)}`
+      if (t <= 1e-9) return valueFormatter(Math.max(0, domain.min))
+      return valueFormatter(robust.cap * t * t)
+    }
+
+    const continuousMax = scaledMax === scaledMin ? scaledMin + 1 : scaledMax
+    const compactLegendModel: CompactLegendModel | null = compactLegend
+      ? usePiecewise
         ? {
-            type: 'piecewise' as const,
-            pieces: (pieces ?? []).map((piece) => ({
-              min: piece.min,
-              max: piece.max,
-              label:
-                scale === 'log'
-                  ? `${valueFormatter(unscaleValue(piece.min, scale))} – ${valueFormatter(unscaleValue(piece.max, scale))}`
-                  : `${valueFormatter(unscaleValue(piece.min, scale))} – ${valueFormatter(unscaleValue(piece.max, scale))}`,
+            kind: 'piecewise',
+            muted: tokens.muted,
+            pieces: (pieces ?? []).map((piece, index, list) => ({
+              color: colorAtRamp(ramp, list.length <= 1 ? 0 : index / (list.length - 1)),
+              label: pieceLabel(piece.min, piece.max),
             })),
-            left: 8,
-            bottom: 8,
-            itemWidth: 10,
-            itemHeight: 10,
-            textStyle: {
-              color: tokens.muted,
-              fontSize: 10,
-              fontFamily: 'IBM Plex Mono, monospace',
-            },
-            inRange: { color: ramp },
-            outOfRange: { color: emptyColor },
           }
         : {
-            type: 'continuous' as const,
-            min: scaledMin,
-            max: scaledMax === scaledMin ? scaledMin + 1 : scaledMax,
-            left: 8,
-            bottom: 8,
-            text: legendText,
-            formatter: robust
-              ? (value: unknown) => {
-                  const t = typeof value === 'number' ? value : Number(value)
-                  if (!Number.isFinite(t)) return ''
-                  if (robust.diverging) {
-                    if (t >= 1 - 1e-9) {
-                      return `≥ ${valueFormatter(robust.cap)}`
-                    }
-                    if (t <= -1 + 1e-9) {
-                      return `≤ ${valueFormatter(-robust.cap)}`
-                    }
-                    if (Math.abs(t) < 1e-9) return valueFormatter(0)
-                    const raw = Math.sign(t) * robust.cap * t * t
-                    return valueFormatter(raw)
-                  }
-                  if (t >= 1 - 1e-9) return `≥ ${valueFormatter(robust.cap)}`
-                  if (t <= 1e-9) return valueFormatter(Math.max(0, domain.min))
-                  return valueFormatter(robust.cap * t * t)
-                }
-              : undefined,
-            textStyle: {
-              color: tokens.muted,
-              fontSize: 10,
-              fontFamily: 'IBM Plex Mono, monospace',
-            },
-            inRange: { color: ramp },
-            outOfRange: { color: emptyColor },
-            calculable: false,
-            itemWidth: 10,
-            itemHeight: 80,
-          },
-      series: [
-        {
-          id: 'choropleth',
-          type: 'map' as const,
-          map: key,
-          roam: true,
-          scaleLimit: { min: 0.6, max: 12 },
-          selectedMode: 'single',
-          nameProperty: 'id',
-          boundingCoords: bounds,
-          layoutCenter: ['50%', '52%'],
-          layoutSize: showLabels && level === 'provincias' ? '84%' : '92%',
-          aspectScale: 0.85,
-          data,
-          itemStyle: {
-            areaColor: emptyColor,
-            borderColor: isDark ? 'rgba(226, 232, 240, 0.42)' : 'rgba(55, 48, 40, 0.38)',
-            borderWidth: level === 'departamentos' ? 0.45 : 0.8,
-          },
-          label: {
-            show: showLabels,
-            fontSize: mapWidth > 0 && mapWidth < 480 ? 7 : 10,
-            lineHeight: mapWidth > 0 && mapWidth < 480 ? 9 : 12,
+            kind: 'continuous',
+            muted: tokens.muted,
+            colors: ramp,
+            minLabel: `${legendText[1]} · ${formatContinuous(scaledMin)}`,
+            maxLabel: `${formatContinuous(continuousMax)} · ${legendText[0]}`,
+          }
+      : null
+
+    return {
+      legend: compactLegendModel,
+      option: {
+        animation: false,
+        tooltip: {
+          trigger: 'item',
+          backgroundColor: tokens.popover,
+          borderColor: tokens.border,
+          textStyle: {
+            color: tokens.foreground,
+            fontSize: 11,
             fontFamily: 'IBM Plex Sans, sans-serif',
-            color: isDark ? '#f8fafc' : '#111827',
-            backgroundColor: isDark
-              ? 'rgba(15, 23, 42, 0.82)'
-              : 'rgba(255, 255, 255, 0.88)',
-            borderRadius: 2,
-            padding: [1, 3],
-            formatter: (params: unknown) => {
-              const p = params as {
-                name?: string
-                data?: { id?: string; raw?: number | null }
-              }
-              const id = p.data?.id ?? p.name ?? ''
-              const short = labelNames?.[id] ?? propertiesById.get(id)?.nombre ?? id
-              const raw = p.data?.raw
-              if (raw == null || !Number.isFinite(raw)) return short
-              return `${short}\n${valueFormatter(raw)}`
-            },
           },
-          labelLayout: showLabels ? { hideOverlap: false } : undefined,
-          emphasis: {
-            label: { show: showLabels },
-            itemStyle: {
-              areaColor: tokens.chart3,
-              borderColor: tokens.foreground,
-              borderWidth: 1,
-            },
-          },
-          select: {
-            itemStyle: {
-              areaColor: tokens.chart3,
-              borderColor: tokens.foreground,
-              borderWidth: 1.2,
-            },
-            label: { show: showLabels },
+          formatter: (params: unknown) => {
+            const p = params as {
+              name?: string
+              data?: { id?: string; raw?: number | null }
+            }
+            const id = p.data?.id ?? p.name ?? ''
+            const props = propertiesById.get(id)
+            const nombre = props?.nombre ?? id
+            const provincia = props?.provinciaNombre
+            const raw = p.data?.raw
+            const lines = [`<strong>${escapeHtml(nombre)}</strong>`]
+            if (provincia && provincia !== nombre) {
+              lines.push(escapeHtml(provincia))
+            }
+            if (raw == null || !Number.isFinite(raw)) {
+              lines.push('Sin dato')
+            } else {
+              lines.push(escapeHtml(valueFormatter(raw)))
+            }
+            if (props) {
+              const extra = tooltipExtra?.({
+                id,
+                properties: props,
+                value: raw ?? null,
+              })
+              for (const line of extra ?? []) lines.push(escapeHtml(line))
+            }
+            return lines.join('<br/>')
           },
         },
-      ],
+        visualMap: usePiecewise
+          ? {
+              type: 'piecewise' as const,
+              show: !compactLegend,
+              pieces: (pieces ?? []).map((piece) => ({
+                min: piece.min,
+                max: piece.max,
+                label: pieceLabel(piece.min, piece.max),
+              })),
+              left: 8,
+              bottom: 8,
+              itemWidth: 10,
+              itemHeight: 10,
+              textStyle: {
+                color: tokens.muted,
+                fontSize: 10,
+                fontFamily: 'IBM Plex Mono, monospace',
+              },
+              inRange: { color: ramp },
+              outOfRange: { color: emptyColor },
+            }
+          : {
+              type: 'continuous' as const,
+              show: !compactLegend,
+              min: scaledMin,
+              max: continuousMax,
+              left: 8,
+              bottom: 8,
+              text: legendText,
+              formatter: robust
+                ? (value: unknown) => {
+                    const t = typeof value === 'number' ? value : Number(value)
+                    if (!Number.isFinite(t)) return ''
+                    return formatContinuous(t)
+                  }
+                : undefined,
+              textStyle: {
+                color: tokens.muted,
+                fontSize: 10,
+                fontFamily: 'IBM Plex Mono, monospace',
+              },
+              inRange: { color: ramp },
+              outOfRange: { color: emptyColor },
+              calculable: false,
+              itemWidth: 10,
+              itemHeight: 80,
+            },
+        series: [
+          {
+            id: 'choropleth',
+            type: 'map' as const,
+            map: key,
+            roam: true,
+            scaleLimit: { min: 0.6, max: 12 },
+            selectedMode: 'single',
+            nameProperty: 'id',
+            boundingCoords: bounds,
+            layoutCenter: ['50%', '52%'],
+            layoutSize: showLabels && level === 'provincias' ? '84%' : '92%',
+            aspectScale: 0.85,
+            data,
+            itemStyle: {
+              areaColor: emptyColor,
+              borderColor: isDark
+                ? 'rgba(226, 232, 240, 0.42)'
+                : 'rgba(55, 48, 40, 0.38)',
+              borderWidth: level === 'departamentos' ? 0.45 : 0.8,
+            },
+            label: {
+              show: showLabels,
+              fontSize: mapWidth > 0 && mapWidth < 480 ? 7 : 10,
+              lineHeight: mapWidth > 0 && mapWidth < 480 ? 9 : 12,
+              fontFamily: 'IBM Plex Sans, sans-serif',
+              color: isDark ? '#f8fafc' : '#111827',
+              backgroundColor: isDark
+                ? 'rgba(15, 23, 42, 0.82)'
+                : 'rgba(255, 255, 255, 0.88)',
+              borderRadius: 2,
+              padding: [1, 3],
+              formatter: (params: unknown) => {
+                const p = params as {
+                  name?: string
+                  data?: { id?: string; raw?: number | null }
+                }
+                const id = p.data?.id ?? p.name ?? ''
+                const short = labelNames?.[id] ?? propertiesById.get(id)?.nombre ?? id
+                const raw = p.data?.raw
+                if (raw == null || !Number.isFinite(raw)) return short
+                return `${short}\n${valueFormatter(raw)}`
+              },
+            },
+            labelLayout: showLabels ? { hideOverlap: false } : undefined,
+            emphasis: {
+              label: { show: showLabels },
+              itemStyle: {
+                areaColor: tokens.chart3,
+                borderColor: tokens.foreground,
+                borderWidth: 1,
+              },
+            },
+            select: {
+              itemStyle: {
+                areaColor: tokens.chart3,
+                borderColor: tokens.foreground,
+                borderWidth: 1.2,
+              },
+              label: { show: showLabels },
+            },
+          },
+        ],
+      },
     }
   }, [
     geoQuery.data,
@@ -457,6 +589,7 @@ export function ChoroplethMap({
     isDark,
     propertiesById,
     mapWidth,
+    compactLegend,
   ])
 
   const onEvents = useMemo(
@@ -468,6 +601,8 @@ export function ChoroplethMap({
     }),
     [onSelect],
   )
+
+  const option = chartModel?.option ?? null
 
   let body: ReactNode
   if (geoQuery.isError) {
@@ -510,10 +645,21 @@ export function ChoroplethMap({
   return (
     <div
       ref={wrapRef}
-      className={cn('relative w-full', fill && 'h-full min-h-[420px]', className)}
+      className={cn(
+        'relative flex w-full flex-col',
+        fill && 'h-full min-h-[420px]',
+        className,
+      )}
       style={fill ? undefined : { height }}
     >
-      {body}
+      <div ref={chartBoxRef} className="relative min-h-0 w-full flex-1">
+        {body}
+      </div>
+      {chartModel?.legend ? (
+        <div className="border-border shrink-0 border-t">
+          <ChoroplethCompactLegend model={chartModel.legend} />
+        </div>
+      ) : null}
       {selectedId ? (
         <span className="sr-only">Unidad seleccionada: {selectedId}</span>
       ) : null}

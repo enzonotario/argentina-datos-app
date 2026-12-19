@@ -84,13 +84,23 @@ export function MapRanking<T extends MapRankingRow>({
         cell: ({ row, getValue }) => (
           <button
             type="button"
-            className="hover:text-foreground text-left underline-offset-2 hover:underline"
+            className="hover:text-foreground max-w-[16rem] text-left underline-offset-2 hover:underline"
             onClick={(event) => {
               event.stopPropagation()
               onSelect(row.original.id)
             }}
+            title={
+              row.original.sublabel
+                ? `${getValue<string>()} · ${row.original.sublabel}`
+                : getValue<string>()
+            }
           >
-            {getValue<string>()}
+            <span className="block truncate">{getValue<string>()}</span>
+            {row.original.sublabel ? (
+              <span className="text-muted-foreground block truncate font-mono text-[10px]">
+                {row.original.sublabel}
+              </span>
+            ) : null}
           </button>
         ),
       },
@@ -143,9 +153,22 @@ export function MapRanking<T extends MapRankingRow>({
                     'hover:bg-muted/40 flex w-full items-center gap-2 rounded-sm px-1 py-0.5 text-left',
                     selected && 'bg-muted/70',
                   )}
+                  title={row.sublabel ? `${row.label} · ${row.sublabel}` : row.label}
                 >
-                  <span className="w-[4.75rem] shrink-0 truncate font-mono text-[10px]">
-                    {row.label}
+                  <span
+                    className={cn(
+                      'shrink-0',
+                      row.sublabel ? 'w-[6.75rem]' : 'w-[4.75rem]',
+                    )}
+                  >
+                    <span className="block truncate font-mono text-[10px]">
+                      {row.label}
+                    </span>
+                    {row.sublabel ? (
+                      <span className="text-muted-foreground block truncate font-mono text-[9px]">
+                        {row.sublabel}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="bg-muted relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-sm">
                     <span
