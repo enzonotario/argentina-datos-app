@@ -185,6 +185,7 @@
   html.embed-hosted #root {
     height: auto;
     min-height: 0;
+    max-height: none;
   }
 
   html.embed-hosted,

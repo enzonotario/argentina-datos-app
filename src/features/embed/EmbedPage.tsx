@@ -136,9 +136,13 @@ function useEmbedParentResize(
 
     const ro = new ResizeObserver(schedule)
     ro.observe(root)
+    ro.observe(document.body)
     const mo = new MutationObserver(schedule)
     mo.observe(root, { childList: true, subtree: true, characterData: true })
     window.addEventListener('load', schedule)
+    // Image load/error do not bubble; capture so portrait/layout shifts remeasure.
+    root.addEventListener('load', schedule, true)
+    root.addEventListener('error', schedule, true)
     void document.fonts.ready.then(schedule)
     // Cross-origin frames may not deliver ResizeObserver callbacks; keep measuring.
     const poll = window.setInterval(schedule, 500)
@@ -149,6 +153,8 @@ function useEmbedParentResize(
       mo.disconnect()
       window.clearInterval(poll)
       window.removeEventListener('load', schedule)
+      root.removeEventListener('load', schedule, true)
+      root.removeEventListener('error', schedule, true)
       if (raf) window.cancelAnimationFrame(raf)
       if (fallback) window.clearTimeout(fallback)
     }

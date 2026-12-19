@@ -11,9 +11,48 @@ export function isFramed(): boolean {
   return window.parent !== window
 }
 
-/** Integer content height of the embed root (content-driven, not the iframe viewport). */
+function px(value: string): number {
+  const n = Number.parseFloat(value)
+  return Number.isFinite(n) ? n : 0
+}
+
+/**
+ * Full document content height for a hosted embed.
+ * Measures content-sized boxes only (never the iframe viewport) so the parent
+ * resizing the frame cannot feed back into a taller report.
+ */
 export function measureEmbedHeight(root: HTMLElement): number {
-  return Math.ceil(Math.max(root.scrollHeight, root.getBoundingClientRect().height))
+  const doc = root.ownerDocument
+  const html = doc.documentElement
+  const body = doc.body
+  const bodyStyle = getComputedStyle(body)
+  const htmlStyle = getComputedStyle(html)
+  const rootStyle = getComputedStyle(root)
+
+  // Bottom of the painted content, including trailing margins/padding that
+  // scrollHeight on an inner root can miss.
+  const rootBottom =
+    root.getBoundingClientRect().bottom +
+    px(rootStyle.marginBottom) +
+    px(bodyStyle.paddingBottom) +
+    px(bodyStyle.marginBottom) +
+    px(htmlStyle.paddingBottom) +
+    px(htmlStyle.marginBottom)
+
+  // html/body are `height: auto` while hosted, so these track content. Prefer
+  // offsetHeight over documentElement.scrollHeight: the latter can equal the
+  // iframe viewport when the frame is taller than the content.
+  return Math.ceil(
+    Math.max(
+      html.offsetHeight,
+      body.scrollHeight,
+      body.offsetHeight,
+      root.scrollHeight,
+      root.offsetHeight,
+      root.getBoundingClientRect().height,
+      rootBottom,
+    ),
+  )
 }
 
 /**
