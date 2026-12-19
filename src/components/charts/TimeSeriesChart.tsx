@@ -11,6 +11,11 @@ import {
   PORTRAIT_MARKER_SIZE,
 } from '@/lib/portrait-marker'
 import { cn } from '@/lib/utils'
+import { presidentialBandsMarkArea } from '@/components/charts/presidential-bands'
+import { mandatosEnSerie } from '@/features/gobierno/lib/mandatos'
+import { usePresidentialPortraits } from '@/hooks/usePresidentialPortraits'
+import { usePresidentes } from '@/hooks/gobierno'
+import type { MandatoPeriodo } from '@/features/gobierno/lib/mandatos'
 
 export type ChartSeriesType = 'line' | 'area' | 'bar' | 'scatter'
 
@@ -58,6 +63,11 @@ interface TimeSeriesChartProps {
    * `seriesEndImages` is set. Hidden when the chart is narrower than 480px.
    */
   seriesEndValueLabels?: boolean
+  /**
+   * Overlay presidential-term background bands from `/v1/presidentes`.
+   * Default false so existing charts stay unchanged.
+   */
+  presidentialBands?: boolean
 }
 
 const PORTRAIT_X_OFFSET = 14
@@ -246,7 +256,51 @@ function useChartContainerWidth() {
   return [ref, width] as const
 }
 
-export function TimeSeriesChart({
+const EMPTY_MANDATOS: MandatoPeriodo[] = []
+const EMPTY_PORTRAITS: Record<string, string> = {}
+
+function isDocumentDark(): boolean {
+  return typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+}
+
+interface TimeSeriesChartViewProps extends TimeSeriesChartProps {
+  mandatos: readonly MandatoPeriodo[]
+  portraits: Readonly<Record<string, string>>
+}
+
+function TimeSeriesChartWithPresidentialBands(props: TimeSeriesChartProps) {
+  const tokens = useChartThemeTokens()
+  const presidentes = usePresidentes()
+  const dates = useMemo(() => {
+    const all = Array.from(new Set(props.series.flatMap((s) => s.data.map((p) => p.date)))).sort()
+    return props.unionDates ? all : (props.series[0]?.data.map((p) => p.date) ?? all)
+  }, [props.series, props.unionDates])
+  const mandatos = useMemo(
+    () => mandatosEnSerie(presidentes.data?.list ?? [], dates),
+    [presidentes.data, dates],
+  )
+  const portraitStyle = useMemo(
+    () => ({
+      ring: tokens.muted,
+      fill: tokens.popover,
+      text: tokens.foreground,
+    }),
+    [tokens.muted, tokens.popover, tokens.foreground],
+  )
+  const portraits = usePresidentialPortraits(mandatos, portraitStyle)
+  return <TimeSeriesChartView {...props} mandatos={mandatos} portraits={portraits} />
+}
+
+export function TimeSeriesChart(props: TimeSeriesChartProps) {
+  if (props.presidentialBands) {
+    return <TimeSeriesChartWithPresidentialBands {...props} />
+  }
+  return (
+    <TimeSeriesChartView {...props} mandatos={EMPTY_MANDATOS} portraits={EMPTY_PORTRAITS} />
+  )
+}
+
+function TimeSeriesChartView({
   series,
   className,
   height = 220,
@@ -256,7 +310,10 @@ export function TimeSeriesChart({
   yMin,
   seriesEndImages,
   seriesEndValueLabels,
-}: TimeSeriesChartProps) {
+  presidentialBands: _presidentialBands = false,
+  mandatos,
+  portraits,
+}: TimeSeriesChartViewProps) {
   const tokens = useChartThemeTokens()
   const [containerRef, containerWidth] = useChartContainerWidth()
   const echartsRef = useRef<ReactEChartsCore>(null)
@@ -275,10 +332,11 @@ export function TimeSeriesChart({
   const showEndValueLabels =
     wantsEndValueLabels && containerWidth >= END_VALUE_LABEL_MIN_CHART_WIDTH
   const estimatedLegendGridTop = useMemo(() => {
-    if (!showLegend) return hasEndImages ? 16 : 12
-    if (containerWidth <= 0) return LEGEND_SINGLE_ROW_GRID_TOP
-    return gridTopForLegendHeight(estimateLegendHeight(seriesNames, containerWidth))
-  }, [showLegend, hasEndImages, seriesNames, containerWidth])
+    const bandPad = mandatos.length > 0 ? 8 : 0
+    if (!showLegend) return (hasEndImages ? 16 : 12) + bandPad
+    if (containerWidth <= 0) return LEGEND_SINGLE_ROW_GRID_TOP + bandPad
+    return gridTopForLegendHeight(estimateLegendHeight(seriesNames, containerWidth)) + bandPad
+  }, [showLegend, hasEndImages, seriesNames, containerWidth, mandatos.length])
   const gridTop = showLegend
     ? Math.max(estimatedLegendGridTop, measuredLegendGridTop)
     : estimatedLegendGridTop
@@ -412,6 +470,16 @@ export function TimeSeriesChart({
               END_VALUE_LABEL_EDGE_PAD,
           )
         : PORTRAIT_ONLY_GRID_RIGHT
+    const plotWidth = Math.max(0, containerWidth - 52 - gridRight)
+    const bandMarkArea =
+      mandatos.length > 0
+        ? presidentialBandsMarkArea(mandatos, categories, {
+            muted: tokens.muted,
+            dark: isDocumentDark(),
+            portraits,
+            plotWidth,
+          })
+        : undefined
 
     return {
       animation: false,
@@ -426,6 +494,7 @@ export function TimeSeriesChart({
         ? {
             top: 0,
             left: 0,
+            data: seriesNames,
             itemWidth: 10,
             itemHeight: 6,
             textStyle: {
@@ -474,14 +543,13 @@ export function TimeSeriesChart({
           formatter: (value: number) => axisFmt(value),
         },
       },
-      series: series.map((s, index) => {
+      series: [...series.map((s, index) => {
         const type = s.type ?? 'line'
         const color = seriesColors[s.name] ?? palette[index % palette.length]!
         const values = categories.map((date) => {
           const point = s.data.find((p) => p.date === date)
           return point?.value ?? null
         })
-
         if (type === 'bar') {
           return {
             id: s.id,
@@ -572,6 +640,24 @@ export function TimeSeriesChart({
           markPoint,
         }
       }),
+      ...(bandMarkArea
+        ? [
+            {
+              id: '__presidential_bands__',
+              name: '',
+              type: 'line' as const,
+              data: categories.map(() => null),
+              silent: true,
+              showSymbol: false,
+              legendHoverLink: false,
+              tooltip: { show: false },
+              lineStyle: { width: 0, opacity: 0 },
+              markArea: bandMarkArea,
+              z: 0,
+            },
+          ]
+        : []),
+      ],
     }
   }, [
     series,
@@ -588,6 +674,10 @@ export function TimeSeriesChart({
     endSymbols,
     showEndValueLabels,
     gridTop,
+    mandatos,
+    portraits,
+    containerWidth,
+    seriesNames,
   ])
 
   useEffect(() => {

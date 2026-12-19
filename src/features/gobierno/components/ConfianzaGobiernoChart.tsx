@@ -1,9 +1,15 @@
 import ReactEChartsCore from 'echarts-for-react/lib/core'
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  clipMandatosToFechas,
+  presidentialBandsMarkArea,
+  visibleCategorySlice,
+} from '@/components/charts/presidential-bands'
 import echarts, { type EChartsOption } from '@/lib/echarts'
 import { useChartThemeTokens } from '@/lib/chart-theme'
 import { escapeHtml, formatDate, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { usePresidentialPortraits } from '@/hooks/usePresidentialPortraits'
 import type { MandatoPeriodo } from '@/features/gobierno/lib/mandatos'
 import type { ConfianzaGobiernoPunto } from '@/types/gobierno'
 
@@ -17,16 +23,36 @@ interface ConfianzaGobiernoChartProps {
   className?: string
 }
 
-const BAND_COLORS = [
-  'rgba(185, 28, 28, 0.13)',
-  'rgba(71, 85, 105, 0.12)',
-  'rgba(2, 132, 199, 0.14)',
-  'rgba(3, 105, 161, 0.15)',
-  'rgba(7, 89, 133, 0.16)',
-  'rgba(202, 138, 4, 0.16)',
-  'rgba(14, 165, 233, 0.13)',
-  'rgba(126, 34, 206, 0.15)',
-]
+function isDocumentDark(): boolean {
+  return typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+}
+
+function useChartContainerWidth() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+
+    const update = () => {
+      const next = Math.round(el.getBoundingClientRect().width)
+      setWidth((prev) => (prev === next ? prev : next))
+    }
+    update()
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update)
+      return () => window.removeEventListener('resize', update)
+    }
+
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  return [ref, width] as const
+}
 
 /** ICG time series, optionally aligned by presidential term. */
 export function ConfianzaGobiernoChart({
@@ -37,6 +63,17 @@ export function ConfianzaGobiernoChart({
   className,
 }: ConfianzaGobiernoChartProps) {
   const tokens = useChartThemeTokens()
+  const [containerRef, containerWidth] = useChartContainerWidth()
+  const [zoom, setZoom] = useState({ start: 0, end: 100 })
+  const portraitStyle = useMemo(
+    () => ({
+      ring: tokens.muted,
+      fill: tokens.popover,
+      text: tokens.foreground,
+    }),
+    [tokens.muted, tokens.popover, tokens.foreground],
+  )
+  const portraits = usePresidentialPortraits(mandatos, portraitStyle)
 
   const option = useMemo<EChartsOption>(() => {
     const axis = {
@@ -101,9 +138,13 @@ export function ConfianzaGobiernoChart({
     }
 
     const fechas = series.map((item) => item.fecha)
+    const visibleFechas = visibleCategorySlice(fechas, zoom.start, zoom.end)
+    const visibleMandatos = clipMandatosToFechas(mandatos, visibleFechas)
+    const plotWidth = Math.max(0, containerWidth - 44 - 16)
+
     return {
       animation: false,
-      grid: { left: 44, right: 16, top: 28, bottom: 48 },
+      grid: { left: 44, right: 16, top: 36, bottom: 48 },
       legend: {
         top: 0,
         left: 0,
@@ -155,8 +196,8 @@ export function ConfianzaGobiernoChart({
         splitLine: { lineStyle: { color: tokens.border, type: 'dashed', opacity: 0.6 } },
       },
       dataZoom: [
-        { type: 'inside', start: 0, end: 100 },
-        { type: 'slider', height: 16, bottom: 6 },
+        { type: 'inside', start: zoom.start, end: zoom.end },
+        { type: 'slider', height: 16, bottom: 6, start: zoom.start, end: zoom.end },
       ],
       series: [
         {
@@ -167,31 +208,19 @@ export function ConfianzaGobiernoChart({
           lineStyle: { width: 2, color: tokens.chart1 },
           itemStyle: { color: tokens.chart1 },
           areaStyle: { color: tokens.chart1, opacity: 0.12 },
-          markArea: {
-            silent: true,
-            data: mandatos.map((periodo, index) => [
-              {
-                name: periodo.etiqueta,
-                xAxis: periodo.inicioSerie,
-                itemStyle: { color: BAND_COLORS[index % BAND_COLORS.length] },
-                label: {
-                  show: true,
-                  position: 'insideTop',
-                  color: tokens.muted,
-                  fontSize: 10,
-                  fontFamily: 'IBM Plex Mono, monospace',
-                },
-              },
-              { xAxis: periodo.finSerie },
-            ]),
-          },
+          markArea: presidentialBandsMarkArea(visibleMandatos, visibleFechas, {
+            muted: tokens.muted,
+            dark: isDocumentDark(),
+            portraits,
+            plotWidth,
+          }),
         },
       ],
     }
-  }, [series, mandatos, modo, tokens])
+  }, [series, mandatos, modo, tokens, portraits, containerWidth, zoom])
 
   return (
-    <div className={cn('w-full', className)} style={{ height }}>
+    <div ref={containerRef} className={cn('w-full', className)} style={{ height }}>
       <ReactEChartsCore
         echarts={echarts}
         option={option}
@@ -200,6 +229,21 @@ export function ConfianzaGobiernoChart({
         opts={{ renderer: 'canvas' }}
         onChartReady={(chart) => {
           chart.getZr().off('contextmenu')
+        }}
+        onEvents={{
+          datazoom: (event: unknown) => {
+            const payload = event as {
+              start?: number
+              end?: number
+              batch?: Array<{ start?: number; end?: number }>
+            }
+            const start = payload.batch?.[0]?.start ?? payload.start
+            const end = payload.batch?.[0]?.end ?? payload.end
+            if (typeof start !== 'number' || typeof end !== 'number') return
+            setZoom((prev) =>
+              prev.start === start && prev.end === end ? prev : { start, end },
+            )
+          },
         }}
       />
     </div>

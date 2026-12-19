@@ -121,7 +121,7 @@ export function InflacionPage() {
         !yoy.isError &&
         mensualFiltered.length === 0
       }
-      chart={<TimeSeriesChart series={series} height={320} />}
+      chart={<TimeSeriesChart series={series} height={320} presidentialBands />}
       table={
         <DashboardTable
           data={tableRows}
