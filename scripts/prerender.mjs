@@ -4,8 +4,8 @@
  * - `dist/og/<buildId>/<route>.png`: a 1200×630 Open Graph image rendered with Takumi.
  *
  * Routes come from the search index (pages from the nav + one page per
- * dataset). OG tiles reuse app services via Vite `ssrLoadModule` (memoized,
- * soft-fail). If every tile fails, the image falls back to the text-only layout.
+ * dataset). OG cards reuse app services via Vite `ssrLoadModule` (memoized,
+ * soft-fail). If a data fetch fails, the image falls back to the text-only layout.
  *
  * `SITE_URL` (env) sets the absolute origin used in og:image / og:url.
  */
@@ -92,18 +92,32 @@ function renderShell(template, route, { title, description }) {
 async function loadFonts() {
   const file = (pkg, name) =>
     readFile(path.join(rootDir, 'node_modules/@fontsource', pkg, 'files', name))
-  const [sans400, sans600, mono400, mono600] = await Promise.all([
+  const [sans400, sans600, sans700, mono400, mono600] = await Promise.all([
     file('ibm-plex-sans', 'ibm-plex-sans-latin-400-normal.woff2'),
     file('ibm-plex-sans', 'ibm-plex-sans-latin-600-normal.woff2'),
+    file('ibm-plex-sans', 'ibm-plex-sans-latin-700-normal.woff2'),
     file('ibm-plex-mono', 'ibm-plex-mono-latin-400-normal.woff2'),
     file('ibm-plex-mono', 'ibm-plex-mono-latin-600-normal.woff2'),
   ])
   return [
     { name: 'IBM Plex Sans', weight: 400, data: sans400 },
     { name: 'IBM Plex Sans', weight: 600, data: sans600 },
+    { name: 'IBM Plex Sans', weight: 700, data: sans700 },
     { name: 'IBM Plex Mono', weight: 400, data: mono400 },
     { name: 'IBM Plex Mono', weight: 600, data: mono600 },
   ]
+}
+
+async function mapPool(items, limit, fn) {
+  const pending = [...items]
+  const workers = Array.from({ length: Math.min(limit, pending.length) }, async () => {
+    while (pending.length) {
+      const item = pending.shift()
+      if (item === undefined) return
+      await fn(item)
+    }
+  })
+  await Promise.all(workers)
 }
 
 async function createSsrServer() {
@@ -144,12 +158,8 @@ const fonts = await loadFonts()
 
 const server = await createSsrServer()
 try {
-  const {
-    formatOgBuildDate,
-    renderOgMarkup,
-    resolveTilesForRoute,
-    warmSharedOgData,
-  } = await server.ssrLoadModule('/src/features/og/index.ts')
+  const { formatOgBuildDate, renderOgMarkup, resolveOgForRoute, warmSharedOgData } =
+    await server.ssrLoadModule('/src/features/og/index.ts')
 
   const routes = await loadRoutes(server)
   const buildDateLabel = formatOgBuildDate()
@@ -157,8 +167,14 @@ try {
   console.log(`prerender: warming shared OG data…`)
   await warmSharedOgData()
 
-  let withTiles = 0
-  let textOnly = 0
+  const kindCounts = {
+    ranking: 0,
+    series: 0,
+    multiSeries: 0,
+    map: 0,
+    tiles: 0,
+    text: 0,
+  }
 
   for (const [route, meta] of routes) {
     const htmlTarget =
@@ -169,18 +185,21 @@ try {
           path.join(distDir, `${route.replace(/^\//, '')}.html`)
     await mkdir(path.dirname(htmlTarget), { recursive: true })
     await writeFile(htmlTarget, renderShell(template, route, meta))
+  }
 
-    let tiles = []
+  await mapPool([...routes.entries()], 4, async ([route, meta]) => {
+    let resolved = { specKind: 'text', card: { kind: 'text' } }
     try {
-      tiles = await resolveTilesForRoute(route)
+      resolved = await resolveOgForRoute(route)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       console.warn(`[og] route ${route}: ${message}`)
     }
-    if (tiles.length > 0) withTiles += 1
-    else textOnly += 1
+    const kind = resolved.card?.kind ?? 'text'
+    if (kindCounts[kind] != null) kindCounts[kind] += 1
+    else kindCounts.text += 1
 
-    const markup = renderOgMarkup(meta, tiles, {
+    const markup = renderOgMarkup(meta, resolved.card ?? { kind: 'text' }, {
       siteUrl: SITE_URL,
       accent: sectionAccent(route),
       buildDateLabel,
@@ -194,11 +213,14 @@ try {
     const ogTarget = path.join(distDir, 'og', BUILD_ID, `${routeSlug(route)}.png`)
     await mkdir(path.dirname(ogTarget), { recursive: true })
     await writeFile(ogTarget, png)
-  }
+  })
 
   const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1)
+  const kindSummary = Object.entries(kindCounts)
+    .map(([kind, count]) => `${count} ${kind}`)
+    .join(', ')
   console.log(
-    `prerender: wrote ${routes.size} route shells and OG images (${withTiles} with tiles, ${textOnly} text-only) in ${elapsedSec}s`,
+    `prerender: wrote ${routes.size} route shells and OG images (${kindSummary}) in ${elapsedSec}s`,
   )
 } finally {
   await server.close()

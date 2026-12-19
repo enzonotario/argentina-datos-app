@@ -1,6 +1,8 @@
-/** Resolved OG tile ready for markup (null tiles are skipped). */
+/** Resolved OG card ready for markup. */
 
 export type OgChangeTone = 'up' | 'down' | 'flat'
+
+export type OgKind = 'ranking' | 'series' | 'multiSeries' | 'map' | 'tiles' | 'text'
 
 export interface OgSparkPoint {
   date: string
@@ -16,6 +18,8 @@ export interface OgBarItem {
   highlight?: boolean
   /** Tied for first place (drawn in a distinct color). */
   tied?: boolean
+  /** Optional group label (e.g. Superávit / Déficit). */
+  group?: string
 }
 
 export interface OgDumbbellItem {
@@ -69,7 +73,7 @@ export interface OgDumbbellTile extends OgTileBase {
 
 export type OgTile = OgKpiTile | OgSparklineTile | OgBarsTile | OgDumbbellTile
 
-/** Declarative tile request in route specs. */
+/** Declarative tile request in index-page specs. */
 export type OgMetricId =
   | 'dolar-oficial'
   | 'dolar-blue'
@@ -119,6 +123,114 @@ export type OgTileSpec =
   | { kind: 'bars'; metric: OgMetricId }
   | { kind: 'dumbbell'; metric: OgMetricId }
 
+export type OgSeriesSelector =
+  | 'inflacion-mensual'
+  | 'inflacion-yoy'
+  | 'riesgo-pais'
+  | 'reservas'
+  | 'emae-yoy'
+  | 'dolar-oficial'
+  | 'dolar-blue'
+  | 'fiscal-primario'
+  | 'desempleo'
+  | 'pobreza'
+  | 'poblacion'
+  | 'confianza-gobierno'
+  | 'rem-ipc'
+  | 'badlar'
+  | 'cer'
+  | 'dataset'
+
+export type OgRankingSelector =
+  | 'delitos-departamentos'
+  | 'fiscal-surplus-deficit'
+  | 'provincias-poblacion'
+  | 'bloques-diputados'
+  | 'bloques-senadores'
+  | 'elecciones'
+  | 'letras-tem'
+  | 'bonos-cer-tir'
+  | 'ons-movers'
+  | 'cedears-movers'
+  | 'ahorro-tasas'
+  | 'creditos-tna'
+  | 'fci-tna'
+  | 'datasets-count'
+  | 'feriados'
+  | 'bonos-usd'
+  | 'dataset'
+
+export type OgMultiSeriesSelector = 'dolar-casas' | 'inflacion-dual' | 'monetario-tasas'
+
+export type OgMapSelector = 'provincias-poblacion' | 'fiscal-resultado' | 'delitos-provincias'
+
+/** One OG spec per page: kind + data selector. */
+export type OgPageSpec =
+  | { kind: 'text' }
+  | { kind: 'series'; selector: OgSeriesSelector; points?: number }
+  | { kind: 'ranking'; selector: OgRankingSelector; top?: number }
+  | { kind: 'multiSeries'; selector: OgMultiSeriesSelector; points?: number }
+  | { kind: 'map'; selector: OgMapSelector }
+  | { kind: 'tiles'; tiles: readonly OgTileSpec[] }
+
+export interface OgKpiBlock {
+  label: string
+  valueText: string
+  unit?: string
+  changeText?: string
+  changeTone?: OgChangeTone
+  changeAbsText?: string
+  caption?: string
+}
+
+export interface OgSeriesLine {
+  label: string
+  valueText: string
+  unit?: string
+  changeText?: string
+  changeTone?: OgChangeTone
+  points: OgSparkPoint[]
+  stroke: string
+}
+
+export interface OgMapRegion {
+  id: string
+  value: number | null
+}
+
+export type OgCard =
+  | { kind: 'text' }
+  | {
+      kind: 'series'
+      kpi: OgKpiBlock
+      points: OgSparkPoint[]
+      stroke: string
+      periodLabel: string
+      minText: string
+      maxText: string
+    }
+  | {
+      kind: 'ranking'
+      kpi?: OgKpiBlock
+      items: OgBarItem[]
+      caption?: string
+    }
+  | {
+      kind: 'multiSeries'
+      kpi?: OgKpiBlock
+      series: OgSeriesLine[]
+      periodLabel: string
+    }
+  | {
+      kind: 'map'
+      kpi?: OgKpiBlock
+      regions: OgMapRegion[]
+      items: OgBarItem[]
+      palette: 'blues' | 'greenToRed' | 'deficitSurplus'
+      caption?: string
+    }
+  | { kind: 'tiles'; tiles: OgTile[] }
+
 export interface OgPageMeta {
   title: string
   section: string
@@ -129,4 +241,9 @@ export interface OgRenderOptions {
   siteUrl: string
   accent: string
   buildDateLabel: string
+}
+
+export interface OgResolved {
+  specKind: OgKind
+  card: OgCard
 }

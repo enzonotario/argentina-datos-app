@@ -1,10 +1,13 @@
+import { renderArgentinaMapSvg } from '@/features/og/map'
 import type {
-  OgBarsTile,
-  OgDumbbellTile,
-  OgKpiTile,
+  OgBarItem,
+  OgCard,
+  OgChangeTone,
+  OgKpiBlock,
   OgPageMeta,
   OgRenderOptions,
-  OgSparklineTile,
+  OgSeriesLine,
+  OgSparkPoint,
   OgTile,
 } from '@/features/og/types'
 
@@ -16,136 +19,21 @@ function escapeHtml(value: string): string {
     .replaceAll('>', '&gt;')
 }
 
-const POSITIVE = '#059669'
-const NEGATIVE = '#dc2626'
-const MUTED = '#6b7280'
+const POSITIVE = '#047857'
+const NEGATIVE = '#b91c1c'
+const MUTED = '#4b5563'
+const BORDER = '#d6d3d1'
+const FG = '#0f172a'
 const PANEL = '#ffffff'
-const BORDER = '#e7e5e4'
-const FG = '#111827'
 
-/** Fixed canvas geometry (1200×630) so tiles never overflow into the footer. */
-const CONTENT_W = 1200 - 48 * 2
-const GRID_H = 372
-const GAP = 12
-const TILE_PAD_X = 18
-const TILE_PAD_Y = 16
+const CONTENT_W = 1200 - 40 * 2
 
-interface TileBox {
-  width: number
-  height: number
-}
-
-function changeColor(tone: 'up' | 'down' | 'flat' | undefined): string {
+function changeColor(tone: OgChangeTone | undefined): string {
   if (tone === 'up') return POSITIVE
   if (tone === 'down') return NEGATIVE
   return MUTED
 }
 
-function sparkPolyline(tile: OgSparklineTile, width: number, height: number): string {
-  const values = tile.points.map((p) => p.value)
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const span = max - min || 1
-  const padY = 4
-  const coords = tile.points
-    .map((p, i) => {
-      const x =
-        tile.points.length === 1 ? width / 2 : (i / (tile.points.length - 1)) * width
-      const y = padY + (1 - (p.value - min) / span) * (height - padY * 2)
-      return `${x.toFixed(1)},${y.toFixed(1)}`
-    })
-    .join(' ')
-  const stroke = tile.stroke ?? '#3b82f6'
-  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg"><polyline fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${coords}"/></svg>`
-}
-
-function barsSvg(tile: OgBarsTile, width: number, height: number): string {
-  const items = tile.items.slice(0, 6)
-  if (!items.length) return ''
-  const max = Math.max(...items.map((i) => Math.abs(i.value)), 1)
-  const rowH = height / items.length
-  // ~8.6px per mono char at 14px; cap so bars keep at least half the width.
-  const labelW = Math.min(
-    Math.round(width * 0.45),
-    Math.max(64, Math.max(...items.map((i) => i.label.length)) * 8.6 + 12),
-  )
-  const noteW = Math.max(
-    56,
-    Math.max(...items.map((i) => (i.note ?? '').length)) * 9 + 12,
-  )
-  const barMax = Math.max(20, width - labelW - noteW - 8)
-  const parts: string[] = []
-  items.forEach((item, i) => {
-    const y = i * rowH
-    const barW = Math.max(2, (Math.abs(item.value) / max) * barMax)
-    const fill = item.tied
-      ? '#f59e0b'
-      : item.highlight
-        ? '#60a5fa'
-        : item.value < 0
-          ? NEGATIVE
-          : '#3b82f6'
-    parts.push(
-      `<text x="0" y="${y + rowH * 0.62}" fill="${MUTED}" font-size="14" font-family="IBM Plex Mono">${escapeHtml(item.label)}</text>`,
-      `<rect x="${labelW}" y="${y + rowH * 0.22}" width="${barW.toFixed(1)}" height="${(rowH * 0.5).toFixed(1)}" fill="${fill}" rx="2"/>`,
-    )
-    if (item.note) {
-      parts.push(
-        `<text x="${width}" y="${y + rowH * 0.62}" fill="${FG}" font-size="14" font-family="IBM Plex Mono" text-anchor="end">${escapeHtml(item.note)}</text>`,
-      )
-    }
-  })
-  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`
-}
-
-function dumbbellSvg(tile: OgDumbbellTile, width: number, height: number): string {
-  const items = tile.items.slice(0, 6)
-  if (!items.length) return ''
-  const values = items.flatMap((i) => [i.left, i.right])
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const span = max - min || 1
-  const labelW = 100
-  const noteW = 64
-  const trackX0 = labelW
-  const trackX1 = width - noteW
-  const trackW = trackX1 - trackX0
-  const rowH = height / items.length
-  const xOf = (v: number) => trackX0 + ((v - min) / span) * trackW
-  const parts: string[] = []
-  items.forEach((item, i) => {
-    const y = i * rowH + rowH / 2
-    const x1 = xOf(item.left)
-    const x2 = xOf(item.right)
-    parts.push(
-      `<text x="0" y="${y + 5}" fill="${MUTED}" font-size="14" font-family="IBM Plex Mono">${escapeHtml(item.label)}</text>`,
-      `<line x1="${x1.toFixed(1)}" y1="${y}" x2="${x2.toFixed(1)}" y2="${y}" stroke="${BORDER}" stroke-width="3"/>`,
-      `<circle cx="${x1.toFixed(1)}" cy="${y}" r="5" fill="#38bdf8"/>`,
-      `<circle cx="${x2.toFixed(1)}" cy="${y}" r="5" fill="#f472b6"/>`,
-    )
-    if (item.note) {
-      parts.push(
-        `<text x="${width}" y="${y + 5}" fill="${FG}" font-size="13" font-family="IBM Plex Mono" text-anchor="end">${escapeHtml(item.note)}</text>`,
-      )
-    }
-  })
-  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`
-}
-
-function changeBadge(tile: OgKpiTile | OgSparklineTile): string {
-  if (!tile.changeText && !tile.changeAbsText) return ''
-  const color = changeColor(tile.changeTone)
-  const bg =
-    tile.changeTone === 'up'
-      ? 'rgba(5,150,105,0.12)'
-      : tile.changeTone === 'down'
-        ? 'rgba(220,38,38,0.1)'
-        : 'rgba(107,114,128,0.1)'
-  const bits = [tile.changeText, tile.changeAbsText].filter(Boolean).join(' · ')
-  return `<div style="display:flex;align-items:center;margin-top:6px"><span style="font-family:'IBM Plex Mono';font-size:18px;color:${color};background:${bg};padding:3px 8px;border-radius:4px">${escapeHtml(bits)}</span></div>`
-}
-
-/** `#rrggbb` → `rgba(r,g,b,a)`. */
 function withAlpha(hex: string, alpha: number): string {
   const m = /^#([0-9a-f]{6})$/i.exec(hex)
   if (!m) return hex
@@ -153,155 +41,141 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`
 }
 
-/** Secondary hues blended opposite the tile tint (mesh-style glow). */
-const COMPANIONS = ['#8b5cf6', '#06b6d4', '#ec4899', '#f59e0b', '#3b82f6', '#10b981']
-
-/** Glow anchors per tile slot: [tint corner, companion corner]. */
-const ANCHORS: Array<[string, string]> = [
-  ['0% 0%', '100% 100%'],
-  ['100% 0%', '0% 100%'],
-  ['0% 100%', '100% 0%'],
-  ['100% 100%', '0% 0%'],
-]
-
-/** Two soft glows (tile tint + a companion hue) over the panel color. */
-function tileBackground(tint: string, index: number): string {
-  const [a, b] = ANCHORS[index % ANCHORS.length]!
-  const companion =
-    COMPANIONS.find((c, i) => i >= index % COMPANIONS.length && c !== tint) ??
-    COMPANIONS[0]!
-  return [
-    `radial-gradient(circle at ${a}, ${withAlpha(tint, 0.2)} 0%, ${withAlpha(tint, 0.07)} 30%, rgba(255,255,255,0) 60%)`,
-    `radial-gradient(circle at ${b}, ${withAlpha(companion, 0.1)} 0%, rgba(255,255,255,0) 50%)`,
-    `linear-gradient(160deg, ${PANEL} 0%, #fcfcfb 100%)`,
-  ].join(', ')
+function headingSize(title: string): number {
+  if (title.length > 28) return 48
+  if (title.length > 18) return 56
+  return 64
 }
 
-function tileTint(tile: OgTile, accent: string): string {
-  if (tile.kind === 'sparkline' && tile.stroke) return tile.stroke
-  if (tile.kind === 'kpi' || tile.kind === 'sparkline') {
-    if (tile.changeTone === 'up') return POSITIVE
-    if (tile.changeTone === 'down') return NEGATIVE
-  }
-  return accent
+function kpiSize(value: string): number {
+  if (value.length > 12) return 56
+  if (value.length > 8) return 64
+  return 76
 }
 
-function tileShell(inner: string, box: TileBox, tint: string, index = 0): string {
-  return `<div style="display:flex;flex-direction:column;width:${box.width}px;height:${box.height}px;background:${tileBackground(tint, index)};border:1px solid ${BORDER};border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,0.04), 0 4px 16px rgba(15,23,42,0.04);padding:${TILE_PAD_Y}px ${TILE_PAD_X}px;overflow:hidden">${inner}</div>`
+function changeBits(kpi: Pick<OgKpiBlock, 'changeText' | 'changeAbsText'>): string {
+  return [kpi.changeText, kpi.changeAbsText].filter(Boolean).join(' · ')
 }
 
-function innerW(box: TileBox): number {
-  return box.width - TILE_PAD_X * 2 - 2
+function changeBadge(kpi: Pick<OgKpiBlock, 'changeText' | 'changeAbsText' | 'changeTone'>): string {
+  const bits = changeBits(kpi)
+  if (!bits) return ''
+  const color = changeColor(kpi.changeTone)
+  const bg =
+    kpi.changeTone === 'up'
+      ? 'rgba(4,120,87,0.14)'
+      : kpi.changeTone === 'down'
+        ? 'rgba(185,28,28,0.12)'
+        : 'rgba(75,85,99,0.12)'
+  return `<span style="font-family:'IBM Plex Mono';font-size:22px;font-weight:600;color:${color};background:${bg};padding:6px 12px;border-radius:6px">${escapeHtml(bits)}</span>`
 }
 
-function innerH(box: TileBox): number {
-  return box.height - TILE_PAD_Y * 2 - 2
-}
-
-function renderKpi(tile: OgKpiTile, box: TileBox, tint: string, index: number): string {
-  const unit = tile.unit
-    ? `<span style="font-family:'IBM Plex Mono';font-size:20px;color:${MUTED};margin-left:6px">${escapeHtml(tile.unit)}</span>`
-    : ''
-  return tileShell(
-    `
-    <div style="font-family:'IBM Plex Mono';font-size:16px;letter-spacing:2px;text-transform:uppercase;color:${MUTED}">${escapeHtml(tile.label)}</div>
-    <div style="display:flex;align-items:baseline;margin-top:10px">
-      <span style="font-family:'IBM Plex Sans';font-size:44px;font-weight:600;color:${FG};font-variant-numeric:tabular-nums;line-height:1">${escapeHtml(tile.valueText)}</span>${unit}
-    </div>
-    ${changeBadge(tile)}
-    ${
-      tile.caption
-        ? `<div style="margin-top:auto;font-family:'IBM Plex Mono';font-size:17px;line-height:1.35;color:${FG};line-clamp:2">${escapeHtml(tile.caption)}</div>`
-        : ''
-    }
-  `,
-    box,
-    tint,
-    index,
-  )
-}
-
-function renderSparkline(
-  tile: OgSparklineTile,
-  box: TileBox,
-  tint: string,
-  index: number,
+function sparkPath(
+  points: OgSparkPoint[],
+  width: number,
+  height: number,
+  stroke: string,
+  fill: boolean,
 ): string {
-  // label (~20) + value (~40) + badge (~36) + gaps
-  const sparkH = Math.max(36, Math.min(160, innerH(box) - 116))
-  const unit = tile.unit
-    ? `<span style="font-family:'IBM Plex Mono';font-size:18px;color:${MUTED};margin-left:6px">${escapeHtml(tile.unit)}</span>`
+  if (points.length < 2) return ''
+  const values = points.map((p) => p.value)
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const span = max - min || 1
+  const padY = 10
+  const coords = points.map((p, i) => {
+    const x = (i / (points.length - 1)) * width
+    const y = padY + (1 - (p.value - min) / span) * (height - padY * 2)
+    return { x, y, i }
+  })
+  const line = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')
+  const minI = values.indexOf(min)
+  const maxI = values.indexOf(max)
+  const markers = [minI, maxI]
+    .filter((idx, pos, arr) => arr.indexOf(idx) === pos)
+    .map((idx) => {
+      const c = coords[idx]!
+      const color = idx === maxI ? stroke : MUTED
+      return `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="5.5" fill="${color}" stroke="#fff" stroke-width="2"/>`
+    })
+    .join('')
+  const area = fill
+    ? `<polygon fill="${withAlpha(stroke.startsWith('#') ? stroke : '#2563eb', 0.18)}" points="0,${height} ${line} ${width},${height}"/>`
     : ''
-  return tileShell(
-    `
-    <div style="font-family:'IBM Plex Mono';font-size:15px;letter-spacing:2px;text-transform:uppercase;color:${MUTED}">${escapeHtml(tile.label)}</div>
-    <div style="display:flex;align-items:baseline;margin-top:6px">
-      <span style="font-family:'IBM Plex Sans';font-size:36px;font-weight:600;color:${FG};font-variant-numeric:tabular-nums;line-height:1">${escapeHtml(tile.valueText)}</span>${unit}
-    </div>
-    ${changeBadge(tile)}
-    <div style="display:flex;margin-top:auto;padding-top:8px">${sparkPolyline(tile, innerW(box), sparkH)}</div>
-  `,
-    box,
-    tint,
-    index,
-  )
+  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${area}<polyline fill="none" stroke="${stroke}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" points="${line}"/>${markers}</svg>`
 }
 
-function chartH(box: TileBox, header: number, rows: number): number {
-  return Math.max(40, Math.min(innerH(box) - header, rows * 40))
-}
-
-function renderBars(tile: OgBarsTile, box: TileBox, tint: string, index: number): string {
-  return tileShell(
-    `
-    <div style="font-family:'IBM Plex Mono';font-size:15px;letter-spacing:2px;text-transform:uppercase;color:${MUTED};margin-bottom:8px">${escapeHtml(tile.label)}${tile.unit ? ` · ${escapeHtml(tile.unit)}` : ''}</div>
-    <div style="flex:1;display:flex;align-items:center">${barsSvg(tile, innerW(box), chartH(box, 30, Math.min(6, tile.items.length)))}</div>
-  `,
-    box,
-    tint,
-    index,
-  )
-}
-
-function renderDumbbell(
-  tile: OgDumbbellTile,
-  box: TileBox,
-  tint: string,
-  index: number,
+function barsBlock(
+  items: OgBarItem[],
+  width: number,
+  rowH: number,
+  accent: string,
+  fontSize = 22,
 ): string {
-  return tileShell(
-    `
-    <div style="font-family:'IBM Plex Mono';font-size:15px;letter-spacing:2px;text-transform:uppercase;color:${MUTED};margin-bottom:4px">${escapeHtml(tile.label)}</div>
-    <div style="font-family:'IBM Plex Mono';font-size:13px;color:${MUTED};margin-bottom:8px">${escapeHtml(tile.leftName)} · ${escapeHtml(tile.rightName)}</div>
-    <div style="flex:1;display:flex;align-items:center">${dumbbellSvg(tile, innerW(box), chartH(box, 56, Math.min(6, tile.items.length)))}</div>
-  `,
-    box,
-    tint,
-    index,
+  const shown = items.slice(0, 6)
+  if (!shown.length) return ''
+  const max = Math.max(...shown.map((i) => Math.abs(i.value)), 1)
+  const charW = fontSize * 0.62
+  const labelW = Math.min(
+    Math.round(width * 0.4),
+    Math.max(96, Math.max(...shown.map((i) => i.label.length)) * charW + 10),
   )
+  const noteW = Math.max(
+    72,
+    Math.max(...shown.map((i) => (i.note ?? String(i.value)).length)) * (fontSize * 0.62) + 12,
+  )
+  const barMax = Math.max(36, width - labelW - noteW - 16)
+  const parts: string[] = []
+  shown.forEach((item, i) => {
+    const y = i * rowH
+    const barW = Math.max(4, (Math.abs(item.value) / max) * barMax)
+    const fill = item.tied
+      ? '#d97706'
+      : item.highlight
+        ? accent
+        : item.value < 0
+          ? NEGATIVE
+          : accent
+    parts.push(
+      `<text x="0" y="${y + rowH * 0.64}" fill="${FG}" font-size="${fontSize}" font-family="IBM Plex Sans" font-weight="600">${escapeHtml(item.label)}</text>`,
+      `<rect x="${labelW}" y="${y + rowH * 0.28}" width="${barW.toFixed(1)}" height="${(rowH * 0.42).toFixed(1)}" fill="${fill}" rx="4"/>`,
+    )
+    const note = item.note ?? String(item.value)
+    parts.push(
+      `<text x="${width}" y="${y + rowH * 0.64}" fill="${FG}" font-size="${fontSize}" font-family="IBM Plex Mono" font-weight="600" text-anchor="end">${escapeHtml(note)}</text>`,
+    )
+  })
+  const height = shown.length * rowH
+  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`
 }
 
-function renderTile(tile: OgTile, box: TileBox, accent: string, index: number): string {
-  const tint = tileTint(tile, accent)
-  switch (tile.kind) {
-    case 'kpi':
-      return renderKpi(tile, box, tint, index)
-    case 'sparkline':
-      return renderSparkline(tile, box, tint, index)
-    case 'bars':
-      return renderBars(tile, box, tint, index)
-    case 'dumbbell':
-      return renderDumbbell(tile, box, tint, index)
-  }
+function titleBlock(meta: OgPageMeta, accent: string): string {
+  const heading = meta.title || 'Overview'
+  const kicker = meta.title ? meta.section : 'Resumen'
+  return `
+    <div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1">
+      <div style="font-family:'IBM Plex Mono';font-size:20px;letter-spacing:2px;text-transform:uppercase;color:${accent};font-weight:600">${escapeHtml(kicker)}</div>
+      <div style="font-size:${headingSize(heading)}px;font-weight:700;line-height:1.02;color:${FG}">${escapeHtml(heading)}</div>
+    </div>`
 }
 
-/** 1 → full, 2 → side by side, 3 → one row of three, 4 → 2×2. */
-function gridBoxes(count: number): TileBox[] {
-  const cols = count <= 3 ? count : 2
-  const rows = Math.ceil(count / cols)
-  const width = Math.floor((CONTENT_W - GAP * (cols - 1)) / cols)
-  const height = Math.floor((GRID_H - GAP * (rows - 1)) / rows)
-  return Array.from({ length: count }, () => ({ width, height }))
+function kpiBlock(kpi: OgKpiBlock | undefined): string {
+  if (!kpi) return ''
+  const unit = kpi.unit
+    ? `<span style="font-family:'IBM Plex Mono';font-size:22px;color:${MUTED};margin-left:8px">${escapeHtml(kpi.unit)}</span>`
+    : ''
+  return `
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0">
+      <div style="font-family:'IBM Plex Mono';font-size:16px;letter-spacing:1.5px;text-transform:uppercase;color:${MUTED}">${escapeHtml(kpi.label)}</div>
+      <div style="display:flex;align-items:baseline">
+        <span style="font-family:'IBM Plex Sans';font-size:${kpiSize(kpi.valueText)}px;font-weight:700;color:${FG};font-variant-numeric:tabular-nums;line-height:0.95">${escapeHtml(kpi.valueText)}</span>${unit}
+      </div>
+      ${changeBadge(kpi)}
+    </div>`
+}
+
+function headerRow(meta: OgPageMeta, accent: string, kpi?: OgKpiBlock): string {
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px">${titleBlock(meta, accent)}${kpiBlock(kpi)}</div>`
 }
 
 function textOnlyBody(meta: OgPageMeta, accent: string): string {
@@ -309,57 +183,179 @@ function textOnlyBody(meta: OgPageMeta, accent: string): string {
   const kicker = meta.title
     ? meta.section
     : 'Economía · Mercados · Gobierno · Sociedad · Territorio'
-  const headingSize = heading.length > 42 ? 48 : heading.length > 24 ? 56 : 64
+  const size = heading.length > 42 ? 52 : heading.length > 24 ? 60 : 72
   return `
-  <div style="display:flex;flex-direction:column;gap:14px;flex:1;justify-content:center">
-    <div style="font-family:'IBM Plex Mono';font-size:22px;letter-spacing:3px;text-transform:uppercase;color:${accent}">${escapeHtml(kicker)}</div>
-    <div style="font-size:${headingSize}px;font-weight:600;line-height:1.05;color:#0f172a">${escapeHtml(heading)}</div>
-    <div style="font-size:24px;line-height:1.35;color:#4b5563;max-width:1000px">${escapeHtml(meta.description)}</div>
+  <div style="display:flex;flex-direction:column;gap:18px;flex:1;justify-content:center">
+    <div style="font-family:'IBM Plex Mono';font-size:24px;letter-spacing:3px;text-transform:uppercase;color:${accent};font-weight:600">${escapeHtml(kicker)}</div>
+    <div style="font-size:${size}px;font-weight:700;line-height:1.02;color:${FG}">${escapeHtml(heading)}</div>
+    <div style="font-size:28px;line-height:1.35;color:#374151;max-width:1080px">${escapeHtml(meta.description)}</div>
   </div>`
 }
 
-function tilesBody(meta: OgPageMeta, accent: string, tiles: OgTile[]): string {
-  const heading = meta.title || 'Overview'
-  const kicker = meta.title ? meta.section : 'Resumen'
-  const shown = tiles.slice(0, 4)
-  const boxes = gridBoxes(shown.length)
+function seriesBody(
+  meta: OgPageMeta,
+  accent: string,
+  card: Extract<OgCard, { kind: 'series' }>,
+): string {
+  const chartH = 268
   return `
-  <div style="display:flex;flex-direction:column;gap:14px">
-    <div style="display:flex;flex-direction:column;gap:4px">
-      <div style="font-family:'IBM Plex Mono';font-size:18px;letter-spacing:2px;text-transform:uppercase;color:${accent}">${escapeHtml(kicker)}</div>
-      <div style="font-size:34px;font-weight:600;line-height:1.1;color:#0f172a">${escapeHtml(heading)}</div>
+  <div style="display:flex;flex-direction:column;gap:14px;flex:1">
+    ${headerRow(meta, accent, card.kpi)}
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-family:'IBM Plex Mono';font-size:18px;color:${MUTED}">${escapeHtml(card.periodLabel)}</div>
+      <div style="font-family:'IBM Plex Mono';font-size:18px;color:${FG}">mín ${escapeHtml(card.minText)} · máx ${escapeHtml(card.maxText)}</div>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:${GAP}px;width:${CONTENT_W}px;height:${GRID_H}px">
-      ${shown.map((t, i) => renderTile(t, boxes[i]!, accent, i)).join('')}
+    <div style="display:flex;background:${PANEL};border:1px solid ${BORDER};border-radius:16px;padding:12px 8px 8px">${sparkPath(card.points, CONTENT_W - 20, chartH, card.stroke, true)}</div>
+  </div>`
+}
+
+function rankingBody(
+  meta: OgPageMeta,
+  accent: string,
+  card: Extract<OgCard, { kind: 'ranking' }>,
+): string {
+  const rows = Math.min(6, Math.max(1, card.items.length))
+  const rowH = rows <= 3 ? 62 : 50
+  const chart = card.items.length
+    ? `<div style="display:flex;flex:1;align-items:center;background:${PANEL};border:1px solid ${BORDER};border-radius:16px;padding:18px 22px">${barsBlock(card.items, CONTENT_W - 48, rowH, accent)}</div>`
+    : ''
+  return `
+  <div style="display:flex;flex-direction:column;gap:16px;flex:1">
+    ${headerRow(meta, accent, card.kpi)}
+    ${card.caption ? `<div style="font-family:'IBM Plex Mono';font-size:18px;color:${MUTED}">${escapeHtml(card.caption)}</div>` : ''}
+    ${chart}
+  </div>`
+}
+
+function multiSeriesBody(
+  meta: OgPageMeta,
+  accent: string,
+  card: Extract<OgCard, { kind: 'multiSeries' }>,
+): string {
+  const cols = Math.min(3, card.series.length)
+  const gap = 12
+  const colW = Math.floor((CONTENT_W - gap * (cols - 1)) / cols)
+  const chartW = colW - 28
+  const cells = card.series.slice(0, 3).map((line) => miniSeries(line, colW, chartW))
+  return `
+  <div style="display:flex;flex-direction:column;gap:14px;flex:1">
+    ${headerRow(meta, accent, card.kpi)}
+    <div style="font-family:'IBM Plex Mono';font-size:18px;color:${MUTED}">${escapeHtml(card.periodLabel)}</div>
+    <div style="display:flex;gap:${gap}px;flex:1">${cells.join('')}</div>
+  </div>`
+}
+
+function miniSeries(line: OgSeriesLine, colW: number, chartW: number): string {
+  const unit = line.unit
+    ? `<span style="font-family:'IBM Plex Mono';font-size:16px;color:${MUTED};margin-left:6px">${escapeHtml(line.unit)}</span>`
+    : ''
+  return `
+    <div style="display:flex;flex-direction:column;width:${colW}px;background:${PANEL};border:1px solid ${BORDER};border-radius:16px;padding:14px 14px 10px">
+      <div style="font-family:'IBM Plex Mono';font-size:16px;letter-spacing:1px;text-transform:uppercase;color:${MUTED}">${escapeHtml(line.label)}</div>
+      <div style="display:flex;align-items:baseline;margin-top:6px">
+        <span style="font-size:36px;font-weight:700;color:${FG};line-height:1">${escapeHtml(line.valueText)}</span>${unit}
+      </div>
+      ${line.changeText ? `<div style="margin-top:6px">${changeBadge({ changeText: line.changeText, changeTone: line.changeTone })}</div>` : ''}
+      <div style="display:flex;margin-top:auto;padding-top:8px">${sparkPath(line.points, chartW, 120, line.stroke, true)}</div>
+    </div>`
+}
+
+function mapBody(
+  meta: OgPageMeta,
+  accent: string,
+  card: Extract<OgCard, { kind: 'map' }>,
+): string {
+  const mapW = 300
+  const mapH = 340
+  const barsW = CONTENT_W - mapW - 28
+  return `
+  <div style="display:flex;flex-direction:column;gap:14px;flex:1">
+    ${headerRow(meta, accent, card.kpi)}
+    ${card.caption ? `<div style="font-family:'IBM Plex Mono';font-size:18px;color:${MUTED}">${escapeHtml(card.caption)}</div>` : ''}
+    <div style="display:flex;gap:16px;flex:1;align-items:stretch">
+      <div style="display:flex;align-items:center;justify-content:center;width:${mapW}px;background:${PANEL};border:1px solid ${BORDER};border-radius:16px">${renderArgentinaMapSvg(card.regions, card.palette, mapW - 16, mapH)}</div>
+      <div style="display:flex;flex:1;align-items:center;background:${PANEL};border:1px solid ${BORDER};border-radius:16px;padding:16px 18px">${barsBlock(card.items, barsW - 40, 48, accent)}</div>
     </div>
   </div>`
+}
+
+function tileKpi(tile: OgTile): string {
+  if (tile.kind === 'kpi' || tile.kind === 'sparkline') {
+    return `
+      <div style="font-family:'IBM Plex Mono';font-size:15px;letter-spacing:1.4px;text-transform:uppercase;color:${MUTED}">${escapeHtml(tile.label)}</div>
+      <div style="display:flex;align-items:baseline;margin-top:6px">
+        <span style="font-size:36px;font-weight:700;color:${FG};line-height:1">${escapeHtml(tile.valueText)}</span>
+        ${tile.unit ? `<span style="font-family:'IBM Plex Mono';font-size:16px;color:${MUTED};margin-left:6px">${escapeHtml(tile.unit)}</span>` : ''}
+      </div>
+      ${tile.changeText || tile.changeAbsText ? `<div style="margin-top:6px">${changeBadge(tile)}</div>` : ''}`
+  }
+  return `<div style="font-family:'IBM Plex Mono';font-size:15px;letter-spacing:1.4px;text-transform:uppercase;color:${MUTED};margin-bottom:8px">${escapeHtml(tile.label)}</div>`
+}
+
+function tilesBody(meta: OgPageMeta, accent: string, tiles: OgTile[]): string {
+  const shown = tiles.slice(0, 4)
+  const cols = shown.length <= 3 ? shown.length : 2
+  const rows = Math.ceil(shown.length / Math.max(cols, 1))
+  const gap = 12
+  const width = Math.floor((CONTENT_W - gap * (cols - 1)) / Math.max(cols, 1))
+  const height = rows === 1 ? 300 : 168
+  const cells = shown.map((tile) => {
+    let extra = ''
+    if (tile.kind === 'sparkline') {
+      extra = `<div style="display:flex;margin-top:auto">${sparkPath(tile.points, width - 32, 56, tile.stroke ?? accent, true)}</div>`
+    } else if (tile.kind === 'bars') {
+      extra = `<div style="display:flex;margin-top:auto">${barsBlock(tile.items.slice(0, 4), width - 32, 26, accent, 15)}</div>`
+    } else if (tile.kind === 'kpi' && tile.caption) {
+      extra = `<div style="margin-top:auto;font-size:16px;color:${FG};line-clamp:2">${escapeHtml(tile.caption)}</div>`
+    }
+    return `<div style="display:flex;flex-direction:column;width:${width}px;height:${height}px;background:${PANEL};border:1px solid ${BORDER};border-radius:16px;padding:14px 16px;overflow:hidden">${tileKpi(tile)}${extra}</div>`
+  })
+  return `
+  <div style="display:flex;flex-direction:column;gap:14px;flex:1">
+    ${headerRow(meta, accent)}
+    <div style="display:flex;flex-wrap:wrap;gap:${gap}px">${cells.join('')}</div>
+  </div>`
+}
+
+function bodyFor(meta: OgPageMeta, accent: string, card: OgCard): string {
+  switch (card.kind) {
+    case 'series':
+      return seriesBody(meta, accent, card)
+    case 'ranking':
+      return rankingBody(meta, accent, card)
+    case 'multiSeries':
+      return multiSeriesBody(meta, accent, card)
+    case 'map':
+      return mapBody(meta, accent, card)
+    case 'tiles':
+      return card.tiles.length ? tilesBody(meta, accent, card.tiles) : textOnlyBody(meta, accent)
+    case 'text':
+      return textOnlyBody(meta, accent)
+  }
 }
 
 /** Full OG HTML string for Takumi (1200×630). */
 export function renderOgMarkup(
   meta: OgPageMeta,
-  tiles: OgTile[],
+  card: OgCard,
   options: OgRenderOptions,
 ): string {
   const host = options.siteUrl.replace(/^https?:\/\//, '')
-  const body =
-    tiles.length > 0
-      ? tilesBody(meta, options.accent, tiles)
-      : textOnlyBody(meta, options.accent)
+  const body = bodyFor(meta, options.accent, card)
 
   return `
-<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:40px 48px;background:radial-gradient(circle at 0% 0%, ${withAlpha(options.accent, 0.16)} 0%, rgba(243,243,241,0) 42%), radial-gradient(circle at 100% 0%, rgba(139,92,246,0.1) 0%, rgba(243,243,241,0) 38%), radial-gradient(circle at 85% 110%, rgba(6,182,212,0.1) 0%, rgba(243,243,241,0) 45%), #f3f3f1;color:${FG};font-family:'IBM Plex Sans'">
+<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:28px 40px 24px;background:radial-gradient(circle at 0% 0%, ${withAlpha(options.accent, 0.18)} 0%, rgba(243,243,241,0) 42%), radial-gradient(circle at 100% 0%, rgba(139,92,246,0.1) 0%, rgba(243,243,241,0) 38%), #f3f3f1;color:${FG};font-family:'IBM Plex Sans'">
   <div style="display:flex;justify-content:space-between;align-items:center;font-family:'IBM Plex Mono';text-transform:uppercase;color:${MUTED}">
-    <div style="display:flex;align-items:center;gap:12px;font-size:20px;letter-spacing:3px">
+    <div style="display:flex;align-items:center;gap:12px;font-size:20px;letter-spacing:2px">
       <div style="width:12px;height:12px;border-radius:9999px;background:${options.accent}"></div>
-      <span style="color:${FG};font-weight:600">ArgentinaDatos</span>
-      <span style="color:${options.accent};font-weight:600">Dashboard</span>
+      <span style="color:${FG};font-weight:700">ArgentinaDatos</span>
+      <span style="color:${options.accent};font-weight:700">Dashboard</span>
     </div>
-    <span style="font-size:16px;letter-spacing:1px">Datos al ${escapeHtml(options.buildDateLabel)}</span>
+    <span style="font-size:18px;letter-spacing:1px;color:${FG}">Datos al ${escapeHtml(options.buildDateLabel)}</span>
   </div>
   ${body}
-  <div style="display:flex;justify-content:flex-end;align-items:center;font-family:'IBM Plex Mono';font-size:18px;letter-spacing:3px;text-transform:uppercase;color:${MUTED};border-top:1px solid ${BORDER};padding-top:16px;margin-top:12px">
-    <span style="color:${FG};font-weight:600">${escapeHtml(host)}</span>
+  <div style="display:flex;justify-content:flex-end;align-items:center;font-family:'IBM Plex Mono';font-size:18px;letter-spacing:2px;text-transform:uppercase;color:${MUTED};border-top:1px solid ${BORDER};padding-top:12px">
+    <span style="color:${FG};font-weight:700">${escapeHtml(host)}</span>
   </div>
 </div>`
 }

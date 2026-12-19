@@ -3,8 +3,9 @@
  * timeout/errors, and cap concurrency across the prerender pass.
  */
 
-const DEFAULT_TIMEOUT_MS = 12_000
+const DEFAULT_TIMEOUT_MS = 20_000
 const DEFAULT_CONCURRENCY = 6
+const DEFAULT_RETRIES = 1
 
 type CacheEntry<T> = { promise: Promise<T | null> }
 
@@ -63,9 +64,15 @@ export function memoFetch<T>(
   const promise = (async (): Promise<T | null> => {
     await acquireSlot()
     try {
-      return await withTimeout(fn(), timeoutMs)
-    } catch (err) {
-      const raw = err instanceof Error ? err.message : String(err)
+      let lastError: unknown
+      for (let attempt = 0; attempt <= DEFAULT_RETRIES; attempt++) {
+        try {
+          return await withTimeout(fn(), timeoutMs)
+        } catch (err) {
+          lastError = err
+        }
+      }
+      const raw = lastError instanceof Error ? lastError.message : String(lastError)
       const message = raw.length > 180 ? `${raw.slice(0, 180)}…` : raw
       console.warn(`[og] skip ${key}: ${message}`)
       return null

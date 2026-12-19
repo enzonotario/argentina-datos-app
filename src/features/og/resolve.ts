@@ -1056,7 +1056,7 @@ async function resolveElecciones(
   }
 }
 
-async function resolveMetric(
+export async function resolveMetric(
   metric: OgMetricId,
   kind: OgTileSpec['kind'],
   points = SPARK_DEFAULT,
@@ -1268,9 +1268,17 @@ export async function resolveTilesForRoute(route: string): Promise<OgTile[]> {
 export async function warmSharedOgData(): Promise<void> {
   await Promise.all([
     memoFetch('dolares-actual', () => fetchDolaresActual()),
+    memoFetch('dolar-casa:oficial', () => fetchDolarCasa('oficial')),
+    memoFetch('dolar-casa:blue', () => fetchDolarCasa('blue')),
+    memoFetch('dolar-casa:bolsa', () => fetchDolarCasa('bolsa')),
     memoFetch('riesgo-actual', () => fetchRiesgoPaisActual()),
     memoFetch('riesgo-history', () => fetchRiesgoPais()),
     memoFetch('inflacion-mensual', () => fetchInflacionMensual()),
+    memoFetch('inflacion-yoy', () => fetchInflacionInteranual()),
     memoFetch('reservas-1y', () => fetchBcraMonetariaRecent(RESERVAS_VARIABLE_ID, 1)),
+    memoFetch('delitos-index', () => fetchDelitosDepartamentosIndex()),
+    memoFetch('provincias-poblacion', () => fetchProvinciasConPoblacion()),
+    memoFetch('diputados', () => fetchDiputados()),
+    memoFetch('senadores', () => fetchSenadores()),
   ])
 }
