@@ -95,6 +95,7 @@ const PROVINCE_LABEL_OFFSET: Record<string, [number, number]> = {
   '74': [18, 8], // San Luis, east
   '86': [10, 10], // Santiago del Estero, away from Chaco
   '90': [8, -4], // Tucumán, slight east toward its polygon
+  '94': [-100, 38], // Tierra del Fuego, onto Isla Grande (centroid includes Malvinas)
 }
 
 function scaledLabelOffset(

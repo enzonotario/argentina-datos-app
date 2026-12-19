@@ -230,20 +230,38 @@ function walkCoords(coords: unknown, visit: (lon: number, lat: number) => void) 
   for (const child of coords as Coord[]) walkCoords(child, visit)
 }
 
-function featureMinLat(feature: { geometry?: { coordinates?: unknown } }): number {
-  let south = Infinity
-  walkCoords(feature.geometry?.coordinates, (_lon, lat) => {
-    south = Math.min(south, lat)
-  })
-  return south
-}
-
-/** Drop polar features (e.g. Antarctic claims) from a map collection. */
-export function withoutPolarFeatures<T extends { geometry?: { coordinates?: unknown } }>(
-  features: T[],
-  minLat = -60,
-): T[] {
-  return features.filter((feature) => featureMinLat(feature) >= minLat)
+/**
+ * Keep the map on mainland Argentina plus Tierra del Fuego and Malvinas.
+ * Polygon parts south of `minLat` (Antarctic claim) or east of `maxLon`
+ * (South Georgia and South Sandwich) are clipped; a feature is dropped only
+ * when no part remains, so every province stays visible.
+ */
+export function withoutPolarFeatures<
+  T extends { geometry?: { type?: string; coordinates?: unknown } },
+>(features: T[], minLat = -60, maxLon = -50): T[] {
+  const inside = (part: unknown) => {
+    let ok = true
+    walkCoords(part, (lon, lat) => {
+      if (lat < minLat || lon > maxLon) ok = false
+    })
+    return ok
+  }
+  const out: T[] = []
+  for (const feature of features) {
+    const geometry = feature.geometry
+    if (geometry?.type === 'MultiPolygon' && Array.isArray(geometry.coordinates)) {
+      const parts = (geometry.coordinates as unknown[]).filter(inside)
+      if (parts.length === 0) continue
+      if (parts.length === geometry.coordinates.length) {
+        out.push(feature)
+      } else {
+        out.push({ ...feature, geometry: { ...geometry, coordinates: parts } })
+      }
+      continue
+    }
+    if (inside(geometry?.coordinates)) out.push(feature)
+  }
+  return out
 }
 
 /**
