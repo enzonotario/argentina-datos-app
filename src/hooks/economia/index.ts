@@ -5,7 +5,11 @@ export {
   useDolaresActual,
   useDolarActual,
 } from '@/hooks/economia/use-dolares'
-export { useRiesgoPais, useRiesgoPaisActual } from '@/hooks/economia/use-riesgo-pais'
+export {
+  useRiesgoPais,
+  useRiesgoPaisActual,
+  useRiesgoPaisUltimo,
+} from '@/hooks/economia/use-riesgo-pais'
 export { useReservas } from '@/hooks/economia/use-reservas'
 export { useEmae, useEmaeOriginal } from '@/hooks/economia/use-emae'
 export { useBonosCer } from '@/hooks/economia/use-bonos-cer'
@@ -41,4 +45,21 @@ export {
   useComparaDolarHistory,
 } from '@/hooks/economia/use-comparadolar'
 export { useComparaPixQuotes } from '@/hooks/economia/use-comparapix'
+export {
+  useCotizaciones,
+  useCotizacionMoneda,
+  usePlazoFijoPrecancelable,
+  useCauciones,
+  usePrestamosPersonales,
+  usePrestamosPersonalesBcra,
+  useCriptopesos,
+  useRemesas,
+  useFciCategoria,
+  useFciMercadoHistorico,
+  useFciFondos,
+  useBrokerComisiones,
+  useCobrosComisiones,
+  useFal,
+  useMcp,
+} from '@/hooks/economia/use-finanzas'
 export { STALE } from '@/hooks/economia/stale-time'

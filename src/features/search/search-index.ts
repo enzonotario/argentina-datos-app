@@ -56,6 +56,9 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
   '/economia/rem': ['expectativas', 'bcra', 'relevamiento'],
   '/economia/tipo-de-cambio': ['dolar', 'blue', 'mep', 'ccl'],
   '/economia/ahorro': ['plazo fijo', 'tasas', 'billetera', 'cuenta remunerada'],
+  '/economia/creditos': ['prestamo', 'personal', 'cft'],
+  '/economia/fci': ['fondo', 'cuotaparte', 'patrimonio'],
+  '/economia/mercado': ['broker', 'comision', 'cobro', 'fal', 'mcp'],
   '/economia/letras': ['lecap', 'boncap'],
   '/economia/riesgo-pais': ['embi', 'rp'],
   '/economia/reservas': ['bcra'],
@@ -265,6 +268,11 @@ function registerBlocks(): SearchEntry[] {
     'Dólar por proveedor',
     'PIX / BRL',
     'Histórico proveedor',
+    {
+      title: 'Cotizaciones de otras monedas',
+      panelKey: 'cotizaciones-otras-monedas',
+      keywords: ['euro', 'real', 'peso uruguayo', 'peso chileno', 'eur', 'brl'],
+    },
   ])
   add('card', '/economia/ahorro', 'Ahorro y tasas', [
     'Mejor PF TNA',
@@ -298,6 +306,97 @@ function registerBlocks(): SearchEntry[] {
       panelKey: 'plazo-fijo-uva-pago-periodico',
       keywords: ['uva', 'plazo fijo', 'periodico'],
     },
+    {
+      title: 'Plazo fijo precancelable',
+      panelKey: 'plazo-fijo-precancelable',
+      keywords: ['precancelable', 'plazo fijo'],
+    },
+    {
+      title: 'Plazo fijo en dólares',
+      panelKey: 'plazo-fijo-usd',
+      keywords: ['usd', 'plazo fijo'],
+    },
+    {
+      title: 'Cauciones',
+      panelKey: 'cauciones',
+      keywords: ['caución', 'caución bursátil', 'tasa'],
+    },
+    {
+      title: 'Criptopesos',
+      panelKey: 'criptopesos',
+      keywords: ['token', 'peso tokenizado'],
+    },
+    {
+      title: 'Rendimientos por entidad',
+      panelKey: 'rendimientos-por-entidad',
+      keywords: ['apy', 'exchange'],
+    },
+    {
+      title: 'Remesas y cuentas del exterior',
+      panelKey: 'remesas',
+      keywords: ['remesa', 'cuenta usd'],
+    },
+  ])
+  add('panel', '/economia/creditos', 'Créditos', [
+    {
+      title: 'Préstamos personales',
+      panelKey: 'prestamos-personales',
+      keywords: ['prestamo', 'cft', 'tna'],
+    },
+    {
+      title: 'Préstamos personales · catálogo',
+      panelKey: 'prestamos-personales-bcra',
+      keywords: ['catalogo', 'tea maxima'],
+    },
+  ])
+  add('panel', '/economia/fci', 'FCI', [
+    {
+      title: 'FCI por categoría',
+      panelKey: 'fci-categoria',
+      keywords: ['mercado de dinero', 'renta fija', 'renta variable'],
+    },
+    {
+      title: 'FCI · patrimonio histórico',
+      panelKey: 'fci-mercado-historico',
+      keywords: ['industria', 'patrimonio'],
+    },
+    {
+      title: 'Fondos comunes de inversión',
+      panelKey: 'fci-fondos',
+      keywords: ['listado', 'fondos'],
+    },
+    {
+      title: 'Histórico de fondo',
+      panelKey: 'fci-fondo-historico',
+      keywords: ['cuotaparte', 'vcp'],
+    },
+    {
+      title: 'Comparación de tasas FCI',
+      panelKey: 'fci-comparatasas',
+      keywords: ['comparatasas', 'tna'],
+    },
+  ])
+  add('panel', '/economia/mercado', 'Mercado', [
+    {
+      title: 'Comisiones de brokers',
+      panelKey: 'brokers-comisiones',
+      keywords: ['broker', 'arancel'],
+    },
+    {
+      title: 'Comisiones de cobro',
+      panelKey: 'cobros-comisiones',
+      keywords: ['cobro', 'qr', 'pos'],
+    },
+    {
+      title: 'Fondo de asistencia laboral',
+      panelKey: 'fal',
+      keywords: ['fal', 'asistencia laboral'],
+    },
+    {
+      title: 'Proveedores MCP',
+      panelKey: 'mcp',
+      keywords: ['mcp'],
+    },
   ])
   add('card', '/economia/letras', 'Letras', [
     'Mejor TEM',
@@ -307,7 +406,14 @@ function registerBlocks(): SearchEntry[] {
     'Más larga',
   ])
   add('panel', '/economia/letras', 'Letras', ['Curva de rendimientos', 'Tabla de letras'])
-  add('card', '/economia/riesgo-pais', 'Riesgo país', ['Actual (intradía)'])
+  add('card', '/economia/riesgo-pais', 'Riesgo país', [
+    'Actual (intradía)',
+    {
+      title: 'Riesgo país · último',
+      panelKey: 'riesgo-pais-ultimo',
+      keywords: ['cierre', 'ultimo'],
+    },
+  ])
   add('panel', '/economia/riesgo-pais', 'Riesgo país', ['Riesgo país', 'Historial'])
   add('panel', '/economia/reservas', 'Reservas', [
     'Reservas internacionales',

@@ -56,6 +56,27 @@ const PAGE_DEFS: PageDef[] = [
       })),
   },
   {
+    path: '/economia/creditos',
+    load: () =>
+      import('@/features/economia/CreditosPage').then((m) => ({
+        default: m.CreditosPage,
+      })),
+  },
+  {
+    path: '/economia/fci',
+    load: () =>
+      import('@/features/economia/FciPage').then((m) => ({
+        default: m.FciPage,
+      })),
+  },
+  {
+    path: '/economia/mercado',
+    load: () =>
+      import('@/features/economia/MercadoPage').then((m) => ({
+        default: m.MercadoPage,
+      })),
+  },
+  {
     path: '/economia/letras',
     load: () =>
       import('@/features/economia/LetrasPage').then((m) => ({

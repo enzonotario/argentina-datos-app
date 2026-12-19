@@ -45,6 +45,30 @@ export function createEconomiaRoutes(parent: AnyRoute) {
     }),
     createRoute({
       getParentRoute: () => parent,
+      path: '/economia/creditos',
+      component: lazyRouteComponent(
+        () => import('@/features/economia/CreditosPage'),
+        'CreditosPage',
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: '/economia/fci',
+      component: lazyRouteComponent(
+        () => import('@/features/economia/FciPage'),
+        'FciPage',
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: '/economia/mercado',
+      component: lazyRouteComponent(
+        () => import('@/features/economia/MercadoPage'),
+        'MercadoPage',
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => parent,
       path: '/economia/letras',
       component: lazyRouteComponent(
         () => import('@/features/economia/LetrasPage'),

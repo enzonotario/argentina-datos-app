@@ -5,6 +5,7 @@ import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
 import { DashboardTable } from '@/components/tables/DashboardTable'
 import { DetailPageShell } from '@/features/economia/components/DetailPageShell'
 import { KpiSlot } from '@/features/economia/components/KpiSlot'
+import { RiesgoPaisUltimoCard } from '@/features/economia/components/RiesgoPaisUltimoCard'
 import { filterByRange } from '@/features/economia/lib/range'
 import { computeSeriesStats, toDatedValues } from '@/features/economia/lib/stats'
 import { useRiesgoPais, useRiesgoPaisActual } from '@/hooks/economia'
@@ -84,7 +85,8 @@ export function RiesgoPaisPage() {
       }
       chart={
         <div className="space-y-3">
-          <div className="grid max-w-sm grid-cols-1 gap-2">
+          <div className="grid max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
+            <RiesgoPaisUltimoCard />
             <KpiSlot
               label="Actual (intradía)"
               loading={actual.isLoading}

@@ -13,7 +13,13 @@ import { DashboardTable } from '@/components/tables/DashboardTable'
 import { Badge } from '@/components/ui/badge'
 import { GlossaryText } from '@/components/dashboard/GlossaryText'
 import { EconomiaSubNav } from '@/features/economia/components/EconomiaSubNav'
+import { CaucionesPanel } from '@/features/economia/components/CaucionesPanel'
+import { CriptopesosPanel } from '@/features/economia/components/CriptopesosPanel'
+import { PlazoFijoPrecancelablePanel } from '@/features/economia/components/PlazoFijoPrecancelablePanel'
+import { PlazoFijoUsdPanel } from '@/features/economia/components/PlazoFijoUsdPanel'
 import { PlazoFijoUvaPagoPeriodicoPanel } from '@/features/economia/components/PlazoFijoUvaPagoPeriodicoPanel'
+import { RemesasPanel } from '@/features/economia/components/RemesasPanel'
+import { RendimientosEntidadPanel } from '@/features/economia/components/RendimientosEntidadPanel'
 import { TasaRealHoyPanel } from '@/features/economia/components/TasaRealHoyPanel'
 import { KpiSlot } from '@/features/economia/components/KpiSlot'
 import {
@@ -794,6 +800,36 @@ export function AhorroPage() {
         <DashboardRow>
           <DashboardCell span={12}>
             <PlazoFijoUvaPagoPeriodicoPanel />
+          </DashboardCell>
+        </DashboardRow>
+
+        <DashboardRow>
+          <DashboardCell span={12}>
+            <PlazoFijoPrecancelablePanel />
+          </DashboardCell>
+        </DashboardRow>
+
+        <DashboardRow>
+          <DashboardCell span={6}>
+            <PlazoFijoUsdPanel />
+          </DashboardCell>
+          <DashboardCell span={6}>
+            <CaucionesPanel />
+          </DashboardCell>
+        </DashboardRow>
+
+        <DashboardRow>
+          <DashboardCell span={5}>
+            <CriptopesosPanel />
+          </DashboardCell>
+          <DashboardCell span={7}>
+            <RendimientosEntidadPanel />
+          </DashboardCell>
+        </DashboardRow>
+
+        <DashboardRow>
+          <DashboardCell span={12}>
+            <RemesasPanel />
           </DashboardCell>
         </DashboardRow>
 

@@ -7,6 +7,7 @@ export const PlazoFijoTramoSchema = z.object({
   plazoMinDias: z.number().nullable().optional(),
   plazoMaxDias: z.number().nullable().optional(),
   tna: z.number(),
+  tea: z.number().nullable().optional(),
   etiqueta: z.string().nullable().optional(),
 })
 export type PlazoFijoTramo = z.infer<typeof PlazoFijoTramoSchema>

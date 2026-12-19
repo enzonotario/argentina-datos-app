@@ -1,5 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchRiesgoPais, fetchRiesgoPaisActual } from '@/services/economia'
+import {
+  fetchRiesgoPais,
+  fetchRiesgoPaisActual,
+  fetchRiesgoPaisUltimo,
+} from '@/services/economia'
 import { STALE } from '@/hooks/economia/stale-time'
 
 export function useRiesgoPais() {
@@ -15,5 +19,13 @@ export function useRiesgoPaisActual() {
     queryKey: ['economia', 'riesgo-pais', 'actual'],
     queryFn: fetchRiesgoPaisActual,
     staleTime: STALE.intraday,
+  })
+}
+
+export function useRiesgoPaisUltimo() {
+  return useQuery({
+    queryKey: ['economia', 'riesgo-pais', 'ultimo'],
+    queryFn: fetchRiesgoPaisUltimo,
+    staleTime: STALE.daily,
   })
 }

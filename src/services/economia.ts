@@ -445,6 +445,11 @@ export async function fetchRiesgoPaisActual(): Promise<RiesgoPaisActual> {
   return RiesgoPaisActualSchema.parse(raw)
 }
 
+export async function fetchRiesgoPaisUltimo(): Promise<FechaValor> {
+  const raw = await apiGet<unknown>('/finanzas/indices/riesgo-pais/ultimo')
+  return FechaValorSchema.parse(raw)
+}
+
 /**
  * BCRA v4 Monetarias/{id}. Newest-first pages; returns ascending by fecha.
  * Paginates until the full resultset is collected (max 3000 per page).
