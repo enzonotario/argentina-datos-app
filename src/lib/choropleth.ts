@@ -119,6 +119,106 @@ export function unscaleValue(
   return value
 }
 
+/** Default percentile of |value| used as the robust color-scale cap. */
+export const ROBUST_CAP_PERCENTILE = 0.9
+
+/**
+ * Floor on |t| for any nonzero value so small magnitudes stay visibly
+ * tinted instead of washing out to the diverging midpoint.
+ */
+export const ROBUST_MIN_INTENSITY = 0.15
+
+/**
+ * Inclusive percentile of a sample already sorted ascending.
+ * Empty samples return 0.
+ */
+export function percentileSorted(sorted: number[], p: number): number {
+  if (sorted.length === 0) return 0
+  const clamped = Math.min(1, Math.max(0, p))
+  const idx = Math.min(
+    sorted.length - 1,
+    Math.max(0, Math.floor(clamped * (sorted.length - 1))),
+  )
+  return sorted[idx]!
+}
+
+/**
+ * Robust magnitude cap: percentile of |v| across finite values.
+ * Falls back to max |v| when the percentile is 0 (mostly zeros).
+ */
+export function robustAbsCap(
+  values: Array<number | null | undefined>,
+  percentile = ROBUST_CAP_PERCENTILE,
+): number {
+  const abs = finiteValues(values)
+    .map((value) => Math.abs(value))
+    .sort((a, b) => a - b)
+  if (abs.length === 0) return 1
+  const cap = percentileSorted(abs, percentile)
+  if (cap > 0) return cap
+  return Math.max(abs[abs.length - 1]!, 1e-9)
+}
+
+export interface RobustColorScaleOptions {
+  /** Signed scale centered at 0. Default false (sequential, low → high). */
+  diverging?: boolean
+  percentile?: number
+  minIntensity?: number
+}
+
+export interface RobustColorScale {
+  cap: number
+  min: number
+  max: number
+  diverging: boolean
+  minIntensity: number
+  /** Transformed color coordinate, or null when the input has no data. */
+  transform: (value: number | null | undefined) => number | null
+}
+
+function applyMinIntensity(magnitude: number, minIntensity: number): number {
+  if (!(magnitude > 0)) return 0
+  return Math.min(1, Math.max(minIntensity, magnitude))
+}
+
+/**
+ * Compress magnitude with sqrt against a robust cap, then clamp to the
+ * unit interval. Diverging: t = sign(v) * sqrt(|v| / cap), with a minimum
+ * visible intensity for any nonzero v. Sequential uses the same cap on
+ * nonnegative values. Null / non-finite stay null so the map can paint gray.
+ */
+export function robustColorScale(
+  values: Array<number | null | undefined>,
+  options: RobustColorScaleOptions = {},
+): RobustColorScale {
+  const diverging = options.diverging === true
+  const minIntensity = options.minIntensity ?? ROBUST_MIN_INTENSITY
+  const cap = robustAbsCap(values, options.percentile ?? ROBUST_CAP_PERCENTILE)
+
+  const transform = (value: number | null | undefined): number | null => {
+    if (value == null || !Number.isFinite(value)) return null
+    if (value === 0) return 0
+    if (diverging) {
+      const t = applyMinIntensity(
+        Math.sqrt(Math.abs(value) / cap),
+        minIntensity,
+      )
+      return value < 0 ? -t : t
+    }
+    if (value < 0) return 0
+    return applyMinIntensity(Math.sqrt(value / cap), minIntensity)
+  }
+
+  return {
+    cap,
+    min: diverging ? -1 : 0,
+    max: 1,
+    diverging,
+    minIntensity,
+    transform,
+  }
+}
+
 type Coord = number[] | Coord[]
 
 function walkCoords(coords: unknown, visit: (lon: number, lat: number) => void) {

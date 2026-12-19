@@ -4,6 +4,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from 'react'
 import echarts, { type EChartsMapOption } from '@/lib/echarts-map'
@@ -15,6 +16,7 @@ import {
   choroplethPaletteColors,
   piecesFromBreaks,
   quantileBreaks,
+  robustColorScale,
   scaleValue,
   unscaleValue,
   type ChoroplethPalette,
@@ -70,6 +72,102 @@ export interface ChoroplethMapProps {
   legendEnds?: [string, string]
   /** Force the color domain to be symmetric around zero. */
   centerZero?: boolean
+  /**
+   * Compress magnitude with a robust cap and square-root scale.
+   * Opt-in: other maps keep the existing linear / quantile / log coloring.
+   */
+  robustScale?: boolean
+}
+
+/** Nudge labels off small province polygons so they do not cover neighbors. */
+const PROVINCE_LABEL_OFFSET: Record<string, [number, number]> = {
+  '02': [42, -2], // CABA → Río de la Plata
+  '10': [2, 18], // Catamarca, south on its own polygon
+  '18': [10, 8], // Corrientes
+  '22': [44, 18], // Chaco, onto the eastern body
+  '34': [18, -10], // Formosa
+  '38': [-6, -20], // Jujuy, north
+  '46': [8, 2], // La Rioja, stay on the province
+  '50': [-8, 22], // Mendoza, south of San Luis
+  '54': [30, 2], // Misiones, east
+  '66': [-34, 6], // Salta, west
+  '70': [-30, 6], // San Juan, west
+  '74': [18, 8], // San Luis, east
+  '86': [-2, 12], // Santiago del Estero, away from Chaco
+  '90': [8, -4], // Tucumán, slight east toward its polygon
+}
+
+function parseCssColor(color: string): [number, number, number] | null {
+  const hex = color.trim()
+  if (hex.startsWith('#')) {
+    const raw = hex.slice(1)
+    const full =
+      raw.length === 3
+        ? raw
+            .split('')
+            .map((c) => c + c)
+            .join('')
+        : raw
+    if (full.length !== 6) return null
+    return [
+      Number.parseInt(full.slice(0, 2), 16),
+      Number.parseInt(full.slice(2, 4), 16),
+      Number.parseInt(full.slice(4, 6), 16),
+    ]
+  }
+  const rgb = hex.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i)
+  if (!rgb) return null
+  return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])]
+}
+
+function mixHex(a: string, b: string, t: number): string {
+  const from = parseCssColor(a)
+  const to = parseCssColor(b)
+  if (!from || !to) return a
+  const u = Math.max(0, Math.min(1, t))
+  const channel = (i: number) => Math.round(from[i]! + (to[i]! - from[i]!) * u)
+  return `#${[channel(0), channel(1), channel(2)]
+    .map((n) => n.toString(16).padStart(2, '0'))
+    .join('')}`
+}
+
+function colorOnRamp(
+  colors: string[],
+  value: number,
+  min: number,
+  max: number,
+): string {
+  if (colors.length === 0) return '#888888'
+  if (colors.length === 1 || max === min) return colors[colors.length - 1]!
+  const u = Math.max(0, Math.min(1, (value - min) / (max - min)))
+  const scaled = u * (colors.length - 1)
+  const i = Math.min(colors.length - 2, Math.floor(scaled))
+  return mixHex(colors[i]!, colors[i + 1]!, scaled - i)
+}
+
+function relativeLuminance(color: string): number {
+  const rgb = parseCssColor(color)
+  if (!rgb) return 0.5
+  const linear = rgb.map((channel) => {
+    const s = channel / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!
+}
+
+function labelContrast(fill: string): { color: string; halo: string } {
+  return relativeLuminance(fill) > 0.42
+    ? { color: '#111827', halo: '#ffffff' }
+    : { color: '#f8fafc', halo: '#0f172a' }
+}
+
+function scaledLabelOffset(
+  offset: [number, number] | undefined,
+  mapWidth: number,
+): [number, number] | undefined {
+  if (!offset) return undefined
+  const scale = mapWidth > 0 ? Math.max(0.45, Math.min(1, mapWidth / 720)) : 1
+  return [Math.round(offset[0] * scale), Math.round(offset[1] * scale)]
 }
 
 const registeredMaps = new Set<string>()
@@ -119,15 +217,16 @@ export function ChoroplethMap({
   labelNames,
   legendEnds,
   centerZero = false,
+  robustScale = false,
 }: ChoroplethMapProps) {
   const geoQuery = useGeoMap(level)
   const tokens = useChartThemeTokens()
   const chartRef = useRef<ReactEChartsCore>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
+  const [mapWidth, setMapWidth] = useState(0)
 
   const isDark =
-    typeof document !== 'undefined' &&
-    document.documentElement.classList.contains('dark')
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
 
   const propertiesById = useMemo(() => {
     const map = new Map<string, GeoFeatureProperties>()
@@ -146,9 +245,11 @@ export function ChoroplethMap({
     const el = wrapRef.current
     if (!el) return
     const observer = new ResizeObserver(() => {
+      setMapWidth(el.clientWidth)
       chartRef.current?.getEchartsInstance()?.resize()
     })
     observer.observe(el)
+    setMapWidth(el.clientWidth)
     return () => observer.disconnect()
   }, [geoQuery.data])
 
@@ -172,35 +273,52 @@ export function ChoroplethMap({
     const rawValues = features.map((f) => values[f.properties.id] ?? null)
     const domain = colorDomain(rawValues)
     const scaledFinite = domain.finite.map((v) => scaleValue(v, scale))
+    const robust = robustScale ? robustColorScale(rawValues, { diverging }) : null
     let scaledMin = scaledFinite.length ? Math.min(...scaledFinite) : 0
     let scaledMax = scaledFinite.length ? Math.max(...scaledFinite) : 1
-    if (diverging && scale === 'linear') {
+    if (robust) {
+      scaledMin = robust.min
+      scaledMax = robust.max
+    } else if (diverging && scale === 'linear') {
       const absValues = domain.finite
         .map((value) => Math.abs(value))
         .sort((a, b) => a - b)
       const p90 =
         absValues.length === 0
           ? 1
-          : absValues[Math.min(absValues.length - 1, Math.floor(0.9 * (absValues.length - 1)))]!
+          : absValues[
+              Math.min(absValues.length - 1, Math.floor(0.9 * (absValues.length - 1)))
+            ]!
       const absMax = Math.max(p90, 1e-9)
       scaledMin = -absMax
       scaledMax = absMax
     }
 
-    const bounds =
-      boundingCoords ?? boundingCoordsFromFeatures(features)
+    const bounds = boundingCoords ?? boundingCoordsFromFeatures(features)
 
     const data = features.map((feature) => {
       const id = feature.properties.id
       const raw = values[id]
       const hasValue = raw != null && Number.isFinite(raw)
-      const scaled = hasValue ? scaleValue(raw, scale) : undefined
-      const painted =
-        scaled == null
-          ? undefined
-          : diverging && scale === 'linear'
+      let painted: number | undefined
+      if (robust) {
+        painted = robust.transform(raw) ?? undefined
+      } else if (hasValue) {
+        const scaled = scaleValue(raw, scale)
+        painted =
+          diverging && scale === 'linear'
             ? Math.max(scaledMin, Math.min(scaledMax, scaled))
             : scaled
+      }
+      const labelOffset =
+        showLabels && level === 'provincias'
+          ? scaledLabelOffset(PROVINCE_LABEL_OFFSET[id], mapWidth)
+          : undefined
+      const fill =
+        hasValue && painted != null
+          ? colorOnRamp(ramp, painted, scaledMin, scaledMax)
+          : emptyColor
+      const contrast = labelContrast(fill)
       return {
         name: id,
         id,
@@ -208,11 +326,18 @@ export function ChoroplethMap({
         raw: hasValue ? raw : null,
         selected: selectedId === id,
         itemStyle: hasValue ? undefined : { areaColor: emptyColor },
+        label: showLabels
+          ? {
+              ...(labelOffset ? { offset: labelOffset } : {}),
+              color: contrast.color,
+              textBorderColor: contrast.halo,
+            }
+          : undefined,
       }
     })
 
     const usePiecewise =
-      !diverging && (legend === 'piecewise' || scale === 'quantile')
+      !robust && !diverging && (legend === 'piecewise' || scale === 'quantile')
     const pieces = usePiecewise
       ? piecesFromBreaks(
           scale === 'quantile'
@@ -222,7 +347,9 @@ export function ChoroplethMap({
       : undefined
     const legendText =
       legendEnds ??
-      (diverging ? (['Superávit', 'Déficit'] as [string, string]) : (['Mayor', 'Menor'] as [string, string]))
+      (diverging
+        ? (['Superávit', 'Déficit'] as [string, string])
+        : (['Mayor', 'Menor'] as [string, string]))
 
     return {
       animation: false,
@@ -295,6 +422,26 @@ export function ChoroplethMap({
             left: 8,
             bottom: 8,
             text: legendText,
+            formatter: robust
+              ? (value: unknown) => {
+                  const t = typeof value === 'number' ? value : Number(value)
+                  if (!Number.isFinite(t)) return ''
+                  if (robust.diverging) {
+                    if (t >= 1 - 1e-9) {
+                      return `≥ ${valueFormatter(robust.cap)}`
+                    }
+                    if (t <= -1 + 1e-9) {
+                      return `≤ ${valueFormatter(-robust.cap)}`
+                    }
+                    if (Math.abs(t) < 1e-9) return valueFormatter(0)
+                    const raw = Math.sign(t) * robust.cap * t * t
+                    return valueFormatter(raw)
+                  }
+                  if (t >= 1 - 1e-9) return `≥ ${valueFormatter(robust.cap)}`
+                  if (t <= 1e-9) return valueFormatter(Math.max(0, domain.min))
+                  return valueFormatter(robust.cap * t * t)
+                }
+              : undefined,
             textStyle: {
               color: tokens.muted,
               fontSize: 10,
@@ -317,7 +464,7 @@ export function ChoroplethMap({
           nameProperty: 'id',
           boundingCoords: bounds,
           layoutCenter: ['50%', '52%'],
-          layoutSize: '92%',
+          layoutSize: showLabels && level === 'provincias' ? '84%' : '92%',
           aspectScale: 0.85,
           data,
           itemStyle: {
@@ -327,22 +474,29 @@ export function ChoroplethMap({
           },
           label: {
             show: showLabels,
-            fontSize: 8,
+            fontSize: mapWidth > 0 && mapWidth < 480 ? 6 : 9,
+            lineHeight: mapWidth > 0 && mapWidth < 480 ? 8 : 11,
             fontFamily: 'IBM Plex Sans, sans-serif',
-            color: isDark ? '#e2e8f0' : '#1f2937',
+            color: isDark ? '#f8fafc' : '#111827',
+            textBorderColor: isDark ? '#0f172a' : '#ffffff',
+            textBorderWidth: 3,
+            textShadowColor: isDark
+              ? 'rgba(15, 23, 42, 0.85)'
+              : 'rgba(255, 255, 255, 0.9)',
+            textShadowBlur: 4,
             formatter: (params: unknown) => {
               const p = params as {
                 name?: string
                 data?: { id?: string; raw?: number | null }
               }
               const id = p.data?.id ?? p.name ?? ''
-              const short =
-                labelNames?.[id] ?? propertiesById.get(id)?.nombre ?? id
+              const short = labelNames?.[id] ?? propertiesById.get(id)?.nombre ?? id
               const raw = p.data?.raw
               if (raw == null || !Number.isFinite(raw)) return short
               return `${short}\n${valueFormatter(raw)}`
             },
           },
+          labelLayout: showLabels ? { hideOverlap: false } : undefined,
           emphasis: {
             label: { show: showLabels },
             itemStyle: {
@@ -379,9 +533,11 @@ export function ChoroplethMap({
     labelNames,
     legendEnds,
     centerZero,
+    robustScale,
     tokens,
     isDark,
     propertiesById,
+    mapWidth,
   ])
 
   const onEvents = useMemo(
@@ -431,11 +587,7 @@ export function ChoroplethMap({
   }
 
   return (
-    <div
-      ref={wrapRef}
-      className={cn('relative w-full', className)}
-      style={{ height }}
-    >
+    <div ref={wrapRef} className={cn('relative w-full', className)} style={{ height }}>
       {body}
       {selectedId ? (
         <span className="sr-only">Unidad seleccionada: {selectedId}</span>

@@ -77,7 +77,6 @@ export function MapaFiscalPage() {
   const [unidad, setUnidad] = useState<UnidadCuenta>('nominal')
   const [categoria, setCategoria] = useState<CategoriaFiscal>('resultado')
   const [medida, setMedida] = useState<MedidaFiscal>('resultadoFinanciero')
-  const [showLabels, setShowLabels] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
 
@@ -284,16 +283,6 @@ export function MapaFiscalPage() {
               ))}
             </select>
           </label>
-
-          <label className="text-muted-foreground flex items-center gap-2 font-mono text-[10px] uppercase">
-            <input
-              type="checkbox"
-              checked={showLabels}
-              onChange={(e) => setShowLabels(e.target.checked)}
-              className="accent-foreground size-3.5"
-            />
-            Mostrar etiquetas
-          </label>
         </aside>
 
         <div className="min-w-0 space-y-3">
@@ -347,13 +336,14 @@ export function MapaFiscalPage() {
               legend="continuous"
               palette={palette}
               centerZero={resultLegend}
+              robustScale
               valueFormatter={(value) =>
                 formatFiscalValue(value, medida, effectiveUnidad)
               }
               selectedId={selectedId}
               onSelect={selectProvince}
-              height={520}
-              showLabels={showLabels}
+              height={700}
+              showLabels
               labelNames={labelNames}
               tooltipExtra={(ctx) => [`ID ${ctx.id}`]}
             />
